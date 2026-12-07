@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>同態加密 (HE) 論文深度分析儀表板</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("he-dashboard-theme");
+        var theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f4f6f9;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --placeholder: #94a3b8;
+      --code-foreground: #be123c;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --link: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --chart-1: #2563eb;
+      --chart-2: #0891b2;
+      --chart-3: #7c3aed;
+      --chart-4: #059669;
+      --chart-5: #ea580c;
+      --chart-6: #db2777;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --background: #0b1120;
+        --card: #111827;
+        --content: #1e293b;
+        --border: #334155;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --placeholder: #64748b;
+        --code-foreground: #fda4af;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --link: #60a5fa;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --chart-1: #60a5fa;
+        --chart-2: #22d3ee;
+        --chart-3: #a78bfa;
+        --chart-4: #34d399;
+        --chart-5: #fb923c;
+        --chart-6: #f472b6;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #0b1120;
+      --card: #111827;
+      --content: #1e293b;
+      --border: #334155;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --code-foreground: #fda4af;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --link: #60a5fa;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --chart-1: #60a5fa;
+      --chart-2: #22d3ee;
+      --chart-3: #a78bfa;
+      --chart-4: #34d399;
+      --chart-5: #fb923c;
+      --chart-6: #f472b6;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", Roboto, sans-serif;
+    }
+    #search-input::placeholder {
+      color: var(--placeholder);
+    }
+    .badge-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      line-height: 1.25rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+      color: var(--foreground);
+      white-space: nowrap;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+      border-radius: 4px;
+    }
+    .line-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)]">
+              同態加密 (HE) 研究論文深度分析儀表板
+            </h1>
+            <span id="dataset-badge" class="badge-chip">53 篇實證文獻</span>
+          </div>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            涵蓋 2018–2025 已發表高引用論文（Crossref 實證引用）與 2026 最新頂會錄取 / arXiv 前沿研究，支援全 9 項深度分析欄位檢索。
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="pool-switcher" class="inline-flex flex-wrap gap-1.5 bg-[var(--content)] p-1 rounded-lg border border-[var(--border)]">
+            <button data-pool="all" class="pool-btn px-3 py-1.5 rounded-md text-xs font-medium transition">全部論文</button>
+            <button data-pool="published" class="pool-btn px-3 py-1.5 rounded-md text-xs font-medium transition">已發表高引用 (2018–2025)</button>
+            <button data-pool="frontier2026" class="pool-btn px-3 py-1.5 rounded-md text-xs font-medium transition">2026 最新前沿</button>
+          </div>
+          <button id="toggle-info-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium text-[var(--foreground)] hover:opacity-85 transition">
+            分級標準 &amp; 亂碼說明
+          </button>
+          <button id="theme-toggle-btn" type="button" aria-label="切換淺色或深色主題" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium text-[var(--foreground)] hover:opacity-85 transition">
+            ☾ 深色模式
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Legend & Explanation -->
+      <div id="info-panel" class="hidden pt-3 border-t border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-[var(--muted-foreground)]">
+        <div class="bg-[var(--content)] rounded-lg p-3 border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">論文等級 (Tier) 分類原則</div>
+          <p><strong class="text-[var(--foreground)]">頂會 (CCF-A)</strong>：含 MICRO、HPCA、DAC、NeurIPS，以及密碼與 AI 公認頂級旗艦會議（ICLR、ASIACRYPT）。</p>
+          <p><strong class="text-[var(--foreground)]">頂刊 (Q1)</strong>：Nature Communications、Proceedings of the IEEE、ACM CSUR、IEEE TDSC、IACR TCHES、IEEE IoT-J。</p>
+          <p><strong class="text-[var(--foreground)]">專業會議/期刊</strong>：PoPETS、Interspeech、FC、GLOBECOM、FPT、ICICS、Cybersecurity 等；<strong class="text-[var(--foreground)]">一般期刊/會議</strong>：IEEE Access、Sensors、Future Internet 等；<strong class="text-[var(--foreground)]">arXiv 預印本</strong>：尚未正式發表之最新預印本。</p>
+        </div>
+        <div class="bg-[var(--content)] rounded-lg p-3 border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">被引用次數資料來源</div>
+          <p>2018–2025 已發表論文之被引用數直接取自 <strong class="text-[var(--foreground)]">Crossref API</strong> 即時書目統計（而非僅單一平台估算）。</p>
+          <p>2026 年剛公開或剛獲頂會錄取（如 NeurIPS / ICLR / ASIACRYPT 2026）之預印本因剛發布，引用數標註為 0（僅代表尚未累積時間，非研究價值較低）。</p>
+        </div>
+        <div class="bg-[var(--content)] rounded-lg p-3 border border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">為何先前 Excel 截圖會亂碼？</div>
+          <p>從 macOS Excel 截圖表頭出現 <code class="text-[var(--code-foreground)]">Ê®ôÈ°å</code> 可確認：macOS 版 Excel 直接雙擊 CSV 時會忽略 UTF-8 BOM，誤用 <strong class="text-[var(--foreground)]">Macintosh (MacRoman)</strong> 編碼解讀 UTF-8 中文字元。</p>
+          <p>本頁面採用原生 UTF-8 互動式網頁儀表板，免下載、免轉檔即可直接搜尋、排序與檢視完整分析。</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- 4 KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4">
+        <div class="text-xs text-[var(--muted-foreground)]">符合篩選篇數</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="kpi-count" class="text-xl sm:text-2xl font-bold tabular-nums text-[var(--foreground)]">0</span>
+          <span id="kpi-share" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4">
+        <div class="text-xs text-[var(--muted-foreground)]">結合 AI / 機器學習比例</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="kpi-ai-pct" class="text-xl sm:text-2xl font-bold tabular-nums text-[var(--foreground)]">0%</span>
+          <span id="kpi-ai-sub" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4">
+        <div class="text-xs text-[var(--muted-foreground)]">頂會 (CCF-A) + 頂刊 (Q1)</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="kpi-top-count" class="text-xl sm:text-2xl font-bold tabular-nums text-[var(--foreground)]">0</span>
+          <span id="kpi-top-sub" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4">
+        <div class="text-xs text-[var(--muted-foreground)]">最高 / 平均引用（已發表具引用紀錄）</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="kpi-max-cite" class="text-xl sm:text-2xl font-bold tabular-nums text-[var(--foreground)]">0</span>
+          <span id="kpi-avg-cite" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Breakdown Charts (click-to-filter) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-[var(--foreground)]">研究分布視覺化（點擊任一長條即可快速篩選）</h2>
+        <button id="toggle-charts-btn" type="button" class="text-xs text-[var(--link)] hover:underline">收合圖表</button>
+      </div>
+      <div id="charts-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3 space-y-2">
+          <div class="text-xs font-semibold text-[var(--foreground)]">應用領域 / 資料模態分布</div>
+          <div id="chart-modality" class="space-y-1.5"></div>
+        </div>
+        <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3 space-y-2">
+          <div class="text-xs font-semibold text-[var(--foreground)]">技術評級與創新類型分布</div>
+          <div id="chart-innovation" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter & Control Bar -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-between">
+        <div class="relative flex-1 min-w-0">
+          <input id="search-input" type="search" placeholder="搜尋論文標題、50字摘要、AI模型（如 Llama-3 / ResNet / BERT）、問題、評語或會議..."
+            class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs sm:text-sm text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="mobile-filter-toggle" type="button" class="sm:hidden px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium text-[var(--foreground)]">
+            進階篩選
+          </button>
+          <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--content)] p-0.5">
+            <button id="view-table-btn" type="button" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition">表格檢視</button>
+            <button id="view-cards-btn" type="button" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition">卡片檢視</button>
+          </div>
+          <button id="reset-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium text-[var(--foreground)] hover:opacity-85">
+            重設
+          </button>
+          <button id="copy-md-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+            複製篩選 Markdown
+          </button>
+        </div>
+      </div>
+
+      <div id="filter-drawer" class="hidden sm:grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+        <select id="filter-ai" aria-label="是否結合 AI" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)]">
+          <option value="all">AI 結合：全部</option>
+          <option value="yes">僅看有結合 AI</option>
+          <option value="no">僅看純密碼/系統/硬體</option>
+        </select>
+        <select id="filter-modality" aria-label="應用模態" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)]">
+          <option value="all">應用模態：全部</option>
+        </select>
+        <select id="filter-tier" aria-label="論文等級" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)]">
+          <option value="all">論文等級：全部</option>
+        </select>
+        <select id="filter-innovation" aria-label="創新評語類型" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)]">
+          <option value="all">創新類型：全部</option>
+        </select>
+        <select id="filter-year" aria-label="年份" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)]">
+          <option value="all">發表年份：全部</option>
+        </select>
+        <select id="sort-select" aria-label="排序方式" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)]">
+          <option value="default">排序：預設精選</option>
+          <option value="citations_desc">排序：引用數 (高→低)</option>
+          <option value="year_desc">排序：年份 (新→舊)</option>
+          <option value="tier_desc">排序：論文等級 (高→低)</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Results Container -->
+    <main id="results-root"></main>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center space-y-2">
+      <div class="text-sm font-semibold text-[var(--foreground)]">沒有符合目前篩選條件的論文</div>
+      <p class="text-xs text-[var(--muted-foreground)]">請嘗試放寬關鍵字或重設篩選條件。</p>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl p-4 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <div class="space-y-1 min-w-0">
+          <div id="modal-badges" class="flex flex-wrap gap-1.5"></div>
+          <h3 id="modal-title" class="text-base sm:text-lg font-bold text-[var(--foreground)] leading-snug"></h3>
+          <p id="modal-authors" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+        <button id="modal-close-btn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium text-[var(--foreground)] hover:opacity-80">
+          ✕ 關閉
+        </button>
+      </div>
+      <div id="modal-body" class="space-y-3 text-xs sm:text-sm"></div>
+      <div id="modal-links" class="pt-3 border-t border-[var(--border)] flex flex-wrap gap-2"></div>
+    </div>
+  </div>
+
+  <script>
+const PAPERS_1 = [
+{"id":1,"code":"A00","pool":"published","title":"Privacy‐preserving federated learning based on multi‐key homomorphic encryption","authors":"Jing Ma, Si‐Ahmed Naas, Stephan Sigg et al.","url":"https://doi.org/10.1002/int.22818","pdf_url":"https://arxiv.org/pdf/2104.06824v1","summary_zh":"提出多金鑰同態加密 xMK-CKKS 聯邦學習協議，防範多節點與伺服器合謀竊取梯度。","has_ai":true,"ai_paradigm":"聯邦學習 (FL)","ai_models":"一般聯邦深度學習模型（摘要未指定特定骨幹）","problem_solved":"傳統單金鑰 HE 聯邦學習無法防範伺服器與部分惡意用戶合謀解密梯度，且 Paillier 運算能耗過高。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"物聯網與行動邊緣網路中的分散式安全聯邦訓練（功耗約 2.4W）","innovation_type":"方法改良/工程優化","review_text":"針對既有 MK-CKKS 進行改良與安全補強，需所有裝置協作解密以抵禦合謀，比 Paillier 更省算力與電力；屬於務實的協議安全強化，理論突破有限。","tier":"專業會議/期刊","tier_rank":3,"venue":"International Journal of Intelligent Systems","citations":433,"citation_note":"Crossref","year":2022,"abstract_excerpt":"With the advance of machine learning and the internet of things (IoT), security and privacy have become key concerns in mobile services and networks. Transferring data to a central unit violates privacy as well as protection of sensitive data while increasing bandwidth demands.Federated learning mitigates this need to transfer local data by sharing model..."},
+{"id":2,"code":"A01","pool":"published","title":"Privacy Preserving Machine Learning with Homomorphic Encryption and Federated Learning","authors":"Haokun Fang, Quan Qian","url":"https://doi.org/10.3390/fi13040094","pdf_url":"","summary_zh":"提出 PFMLP 聯邦框架，透過改良 Paillier 加密梯度以在極小精度損失下加速安全訓練。","has_ai":true,"ai_paradigm":"聯邦學習 (FL)","ai_models":"多層感知器 / 一般聯邦神經網路（摘要未指定特定骨幹）","problem_solved":"解決多方機器學習交換梯度時外洩訓練資料的隱私風險，並緩解傳統 Paillier 加解密耗時過長的問題。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"跨機構多方聯邦機器學習梯度聚合與隱私訓練","innovation_type":"既有方法組合應用","review_text":"主要將改良版 Paillier 半同態加密與聯邦梯度聚合結合並進行參數實測（精度誤差 <1%、提速 25–28%），偏向既有技術整合與超參數實證，發表於一般開源期刊。","tier":"一般期刊/會議","tier_rank":2,"venue":"Future Internet","citations":412,"citation_note":"Crossref","year":2021,"abstract_excerpt":"Privacy protection has been an important concern with the great success of machine learning. In this paper, it proposes a multi-party privacy preserving machine learning framework, named PFMLP, based on partially homomorphic encryption and federated learning. The core idea is all learning parties just transmitting the encrypted gradients by homomorphic en..."},
+{"id":3,"code":"A02","pool":"published","title":"Privacy-Preserving Machine Learning With Fully Homomorphic Encryption for Deep Neural Network","authors":"Joon-Woo Lee, Hyungchul Kang, Yongwoo Lee et al.","url":"https://doi.org/10.1109/access.2022.3159694","pdf_url":"https://arxiv.org/pdf/2106.07229v1","summary_zh":"首度結合 RNS-CKKS 降噪跑通標準 ResNet-20 密文影像分類，準確率達九成。","has_ai":true,"ai_paradigm":"深度學習推論 (CNN/視覺)","ai_models":"ResNet-20 (CNN)","problem_solved":"過去加密 CNN 必須將 ReLU 改為低次多項式且缺乏降噪，導致網路層數受限且 CIFAR-10 準確率僅 77%。","application_modality":"圖片 / 影像","application_detail":"加密狀態下的標準深度 CNN 影像分類（CIFAR-10 達 90.67% 準確率）","innovation_type":"方法改良/工程優化","review_text":"雖發表於開放取用期刊，卻是深具影響力的里程碑：首次將高品質 ReLU 近似與 CKKS Bootstrapping 結合跑通深層標準 ResNet-20，對後續密文視覺研究極具指標意義。","tier":"一般期刊/會議","tier_rank":2,"venue":"IEEE Access","citations":410,"citation_note":"Crossref","year":2022,"abstract_excerpt":"Fully homomorphic encryption (FHE) is one of the prospective tools for privacypreserving machine learning (PPML), and several PPML models have been proposed based on various FHE schemes and approaches. Although the FHE schemes are known as suitable tools to implement PPML models, previous PPML models on FHE encrypted data are limited to only simple and no..."},
+{"id":4,"code":"A03","pool":"published","title":"Survey on Fully Homomorphic Encryption, Theory, and Applications","authors":"Chiara Marcolla, Victor Sucasas, Marc Manzano et al.","url":"https://doi.org/10.1109/jproc.2022.3205665","pdf_url":"https://eprint.iacr.org/2022/1602.pdf","summary_zh":"系統性回顧全同態加密數學基礎、安全性質、AI 應用及軟硬體開源工具鏈效能。","has_ai":true,"ai_paradigm":"多元 AI 綜述/框架","ai_models":"涵蓋隱私機器學習各類模型（綜述文獻）","problem_solved":"整合橫跨密碼學理論與工程實務的 FHE 知識斷層，協助研究者挑選方案、函式庫與軟硬體架構。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"雲端/霧運算、IoT 與隱私機器學習之 FHE 全方位技術選型指南","innovation_type":"綜述/標準/安全分析","review_text":"發表於 IEEE 旗艦綜述頂刊的權威長文，從格密碼數學推導一路覆蓋到開源庫與硬體效能比較，適合快速建立完整宏觀視野，但未提出新演算法。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"Proceedings of the IEEE","citations":337,"citation_note":"Crossref","year":2022,"abstract_excerpt":"Data privacy concerns are increasing significantly in the context of Internet of Things, cloud services, edge computing, artificial intelligence applications, and other applications enabled by next generation networks. Homomorphic Encryption addresses privacy challenges by enabling multiple operations to be performed on encrypted messages without decrypti..."},
+{"id":5,"code":"A04","pool":"published","title":"A systematic review of homomorphic encryption and its contributions in healthcare industry","authors":"Kundan Munjal, Rekha Bhatia","url":"https://doi.org/10.1007/s40747-022-00756-z","pdf_url":"","summary_zh":"系統盤點同態加密演進分類及其在雲端醫療病歷儲存與隱私分析的貢獻。","has_ai":false,"ai_paradigm":"無（醫療資訊系統綜述）","ai_models":"無（綜述論文）","problem_solved":"傳統加密在雲端分析電子病歷前必須解密而導致外洩風險，本文梳理 HE 如何實現雲端無解密醫療運算。","application_modality":"醫療 / 基因","application_detail":"醫院與雲端中心的電子健康紀錄 (EHR) 安全儲存、分享與統計分析","innovation_type":"綜述/標準/安全分析","review_text":"偏重醫療領域應用視角的文獻回顧，系統分類半同態與全同態方案在病歷保護的角色；概念整理清楚但缺乏深度的密碼學量化效能基準測試。","tier":"專業會議/期刊","tier_rank":3,"venue":"Complex & Intelligent Systems","citations":247,"citation_note":"Crossref","year":2022,"abstract_excerpt":"Abstract Cloud computing and cloud storage have contributed to a big shift in data processing and its use. Availability and accessibility of resources with the reduction of substantial work is one of the main reasons for the cloud revolution. With this cloud computing revolution, outsourcing applications are in great demand. The client uses the service by..."},
+{"id":6,"code":"A05","pool":"published","title":"FedSHE: privacy preserving and efficient federated learning with adaptive segmented CKKS homomorphic encryption","authors":"Yao Pan, Zheng Chao, Wang He et al.","url":"https://doi.org/10.1186/s42400-024-00232-w","pdf_url":"","summary_zh":"提出自適應分段 CKKS 加密策略與參數優化法，突破聯邦學習梯度向量長度限制。","has_ai":true,"ai_paradigm":"聯邦學習 (FL)","ai_models":"深層神經網路（基於 FedAvg 實作，未限特定骨幹）","problem_solved":"克服 CKKS 標準單次僅能加密 16,384 維向量的槽位上限，並釐清多項式階數與安全參數對效能的權衡。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"大規模神經網路梯度保護與低通訊成本安全聯邦學習 (FedSHE)","innovation_type":"方法改良/工程優化","review_text":"屬於高度實用的工程優化論文：針對實作時最痛的 CKKS 向量槽位限制提出分段打包與最佳乘法深度演算法，並開源程式碼，對大型模型 FL 落地很有幫助。","tier":"專業會議/期刊","tier_rank":3,"venue":"Cybersecurity","citations":99,"citation_note":"Crossref","year":2024,"abstract_excerpt":"Abstract Unprotected gradient exchange in federated learning (FL) systems may lead to gradient leakage-related attacks. CKKS is a promising approximate homomorphic encryption scheme to protect gradients, owing to its unique capability of performing operations directly on ciphertexts. However, configuring CKKS security parameters involves a trade-off betwe..."},
+{"id":7,"code":"A06","pool":"published","title":"SoK: Fully Homomorphic Encryption Accelerators","authors":"Junxue Zhang, Xiaodian Cheng, Liu Yang et al.","url":"https://doi.org/10.1145/3676955","pdf_url":"","summary_zh":"首度針對 14 款主流 FHE 軟硬體加速器進行系統性橫向對比與真實平台基準測試。","has_ai":false,"ai_paradigm":"無（純硬體加速器 SoK）","ai_models":"無（聚焦 NTT、Bootstrapping 等硬體算子）","problem_solved":"解決各類 GPU/FPGA/ASIC FHE 加速器演進脈絡混亂與跨平台缺乏統一實測基準的問題。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"涵蓋 cuFHE、HEXL、F1、CraterLake、BTS、ARK、FAB 等 14 款 FHE 加速器評測","innovation_type":"綜述/標準/安全分析","review_text":"極具價值的體系化總結 (SoK)，不僅梳理硬體架構演進，還親自復現開源加速器進行量化評測並指明未來瓶頸，是進入 FHE 硬體加速領域的必讀指南。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"ACM Computing Surveys","citations":72,"citation_note":"Crossref","year":2024,"abstract_excerpt":"Fully Homomorphic Encryption (FHE) is a key technology enabling privacy-preserving computing. However, the fundamental challenge of FHE is its inefficiency, due primarily to the underlying polynomial computations with high computation complexity and extremely time-consuming ciphertext maintenance operations. To tackle this challenge, various FHE accelerat..."},
+{"id":8,"code":"A07","pool":"published","title":"Security Guidelines for Implementing Homomorphic Encryption","authors":"Jean-Philippe Bossuat, Rosario Cammarota, Ilaria Chillotti et al.","url":"https://doi.org/10.62056/anxra69p1","pdf_url":"","summary_zh":"為 ISO/IEC 標準化提供 LWE/FHE 安全參數設定範例，並盤點開源庫參數支援度。","has_ai":false,"ai_paradigm":"無（純密碼安全標準與參數指引）","ai_models":"無（純密碼參數與開源庫評估）","problem_solved":"開發者常因不諳 LWE 安全性與乘法深度耦合關係而誤設參數，導致 FHE 系統面臨安全漏洞或效能崩潰。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"FHE 標準制定與業界開發者實作安全參數配置之權威參考","innovation_type":"綜述/標準/安全分析","review_text":"由多國頂尖 FHE 學者與開源庫作者共同撰寫的標準化指導文件，雖非新加密方案，但對工程師避開弱參數陷阱與對齊 ISO/IEC 標準具有決定性價值。","tier":"專業會議/期刊","tier_rank":3,"venue":"IACR Communications in Cryptology","citations":61,"citation_note":"Crossref","year":2025,"abstract_excerpt":"Fully Homomorphic Encryption (FHE) is a cryptographic primitive that allows performing arbitrary operations on encrypted data. Since the conception of the idea in [RAD78], it has been considered a holy grail of cryptography. After the first construction in 2009 [Gen09], it has evolved to become a practical primitive with strong security guarantees. Most m..."},
+{"id":9,"code":"A08","pool":"published","title":"Phantom: A CUDA-Accelerated Word-Wise Homomorphic Encryption Library","authors":"Hao Yang, Shiyu Shen, Wangchen Dai et al.","url":"https://doi.org/10.1109/tdsc.2024.3363900","pdf_url":"https://eprint.iacr.org/2023/049.pdf","summary_zh":"打造 CUDA 加速統一 FHE 庫 Phantom，融合算子優化 BGV/BFV/CKKS。","has_ai":false,"ai_paradigm":"無（純 GPU 密碼函式庫底層）","ai_models":"無（支援三大詞級 FHE 方案之通用 GPU 運算庫）","problem_solved":"改善過去 GPU FHE 實作碎片化問題，並透過混合金鑰交換與算子融合大幅降低記憶體存取與 IO 延遲。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"各類上層隱私計算與密文 AI 應用的通用 GPU 加速開源底層庫 (GPLv3)","innovation_type":"系統/硬體架構創新","review_text":"兼具理論與系統工程價值的 GPU 基礎設施：在單一統一架構中同場比較並優化 BGV/BFV/CKKS 三大方案，已成為目前許多 2026 前沿論文採用的核心 GPU 後端。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"IEEE Transactions on Dependable and Secure Computing","citations":48,"citation_note":"Crossref","year":2024,"abstract_excerpt":"Homomorphic encryption (HE) is a promising technique for privacy-preserving computations, especially the word-wise HE schemes that allow batching. However, the high computational overhead hinders the deployment of HE in real-word applications. GPUs are often used to accelerate execution, but a comprehensive performance comparison of different schemes on t..."},
+{"id":10,"code":"A09","pool":"published","title":"ARK: Fully Homomorphic Encryption Accelerator with Runtime Data Generation and Inter-Operation Key Reuse","authors":"Jongmin Kim, Gwangho Lee, Sangpyo Kim et al.","url":"https://doi.org/10.1109/micro56248.2022.00086","pdf_url":"https://arxiv.org/pdf/2205.00922v3","summary_zh":"提出軟硬體協同設計 FHE 加速器 ARK，藉即時生成資料與金鑰複用消除頻寬瓶頸。","has_ai":false,"ai_paradigm":"無（純 ASIC 硬體微架構）","ai_models":"無（針對 Bootstrapping 與多項式底層運算）","problem_solved":"突破 FHE Bootstrapping 需從晶片外載入數 GB 評估金鑰而嚴重受限於記憶體頻寬的本質瓶頸。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"雲端伺服器專用高效能 FHE ASIC 加速器（含 NTT、基底轉換與自同構單元）","innovation_type":"系統/硬體架構創新","review_text":"MICRO 頂會經典代表作！不像早期加速器單純堆疊算力，ARK 精準抓住 FHE 屬於「記憶體頻寬受限」的本質，用運行時生成與跨算子複用大幅壓縮片外傳輸。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"MICRO 2022 (55th IEEE/ACM International Symposium on Microarchitecture)","citations":160,"citation_note":"Crossref","year":2022,"abstract_excerpt":"Homomorphic Encryption (HE) is one of the most promising post-quantum cryptographic schemes that enable privacy-preserving computation on servers. However, noise accumulates as we perform operations on HE-encrypted data, restricting the number of possible operations. Fully HE (FHE) removes this restriction by introducing the bootstrapping operation, which..."},
+{"id":11,"code":"A10","pool":"published","title":"FAB: An FPGA-based Accelerator for Bootstrappable Fully Homomorphic Encryption","authors":"Rashmi Agrawal, Leo de Castro, Guowei Yang et al.","url":"https://doi.org/10.1109/hpca56546.2023.10070953","pdf_url":"https://arxiv.org/pdf/2207.11872v1","summary_zh":"首款在實用安全參數下於 FPGA 完整加速 FHE Bootstrapping 的均衡架構 FAB。","has_ai":true,"ai_paradigm":"傳統機器學習訓練（加密邏輯迴歸）","ai_models":"加密邏輯迴歸 (Logistic Regression)","problem_solved":"過去 FPGA FHE 加速器只支援不切實際的小參數且無法執行 Bootstrapping，難以支援無限深度運算。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"雲端多 FPGA 擴展加速 Bootstrapping 與加密邏輯迴歸訓練（比 GPU 快 6.5x）","innovation_type":"系統/硬體架構創新","review_text":"HPCA 頂會重大突破：首次在商規 FPGA 實作含 Bootstrapping 的實用參數 FHE 系統，以低頻均衡排程克服頻寬限制，能以遠低於 ASIC 的成本取得具競爭力的加速。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"HPCA 2023 (IEEE International Symposium on High-Performance Computer Architecture)","citations":141,"citation_note":"Crossref","year":2023,"abstract_excerpt":"FHE offers protection to private data on third-party cloud servers by allowing computations on the data in encrypted form. However, to support general-purpose encrypted computations, all existing FHE schemes require an expensive operation known as bootstrapping. Unfortunately, the computation cost and the memory bandwidth required for bootstrapping add si..."},
+{"id":12,"code":"A11","pool":"published","title":"Cheetah: Optimizing and Accelerating Homomorphic Encryption for Private Inference","authors":"Brandon Reagen, Woo-Seok Choi, Yeongil Ko et al.","url":"https://doi.org/10.1109/hpca51647.2021.00013","pdf_url":"https://arxiv.org/pdf/2006.00505v2","summary_zh":"提出參數調優、排程優化與專用加速架構 Cheetah，大幅縮小密文深度學習推論延遲。","has_ai":true,"ai_paradigm":"深度學習推論 (CNN/視覺)","ai_models":"ResNet50, VGG16, AlexNet","problem_solved":"解決雲端對加密影像執行標準深度 CNN 推論時比明文慢數萬倍的效能鴻溝。","application_modality":"圖片 / 影像","application_detail":"雲端隱私保護深度 CNN 影像分類推論（支援 ResNet50 / VGG16 / AlexNet）","innovation_type":"系統/硬體架構創新","review_text":"HPCA 頂會先驅工作，展現純演算法調優雖可提速 79 倍仍距明文差四個數量級，必須搭配專用硬體加速器（30W / 545mm²）才能跨入實用門檻，啟發後續眾多架構設計。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"HPCA 2021 (IEEE International Symposium on High-Performance Computer Architecture)","citations":135,"citation_note":"Crossref","year":2021,"abstract_excerpt":"As the application of deep learning continues to grow, so does the amount of data used to make predictions. While traditionally, big-data deep learning was constrained by computing performance and off-chip memory bandwidth, a new constraint has emerged: privacy. One solution is homomorphic encryption (HE). Applying HE to the client-cloud model allows clou..."},
+{"id":13,"code":"A12","pool":"published","title":"Over 100x Faster Bootstrapping in Fully Homomorphic Encryption through Memory-centric Optimization with GPUs","authors":"Wonkyung Jung, Sangpyo Kim, Jung Ho Ahn et al.","url":"https://doi.org/10.46586/tches.v2021.i4.114-148","pdf_url":"","summary_zh":"首度以 GPU 實現以記憶體為中心的 CKKS Bootstrapping 優化，加速逾百倍。","has_ai":true,"ai_paradigm":"傳統機器學習訓練（加密邏輯迴歸）","ai_models":"加密邏輯迴歸 (Logistic Regression)","problem_solved":"解決 CKKS 降噪步驟在 CPU 上耗時數分鐘且受限於主記憶體頻寬的實務痛點。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"GPU 通用 CKKS 密文降噪基礎加速與加密邏輯迴歸訓練（提速達 257x）","innovation_type":"系統/硬體架構創新","review_text":"密碼硬體頂刊 TCHES 的奠基級論文！首創將 CKKS Bootstrapping 搬上 GPU，透過核心融合與算子重排證明「記憶體頻寬最佳化」才是 GPU 跑 FHE 的關鍵。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"IACR Transactions on Cryptographic Hardware and Embedded Systems (TCHES)","citations":172,"citation_note":"Crossref","year":2021,"abstract_excerpt":"Fully Homomorphic encryption (FHE) has been gaining in popularity as an emerging means of enabling an unlimited number of operations in an encrypted message without decryption. A major drawback of FHE is its high computational cost. Specifically, a bootstrapping step that refreshes the noise accumulated through consequent FHE operations on the ciphertext..."}
+];
+const PAPERS_2 = [
+{"id":14,"code":"A13","pool":"published","title":"Truly privacy-preserving federated analytics for precision medicine with multiparty homomorphic encryption","authors":"David Froelicher, Juan R. Troncoso-Pastoriza, Jean Louis Raisaro et al.","url":"https://doi.org/10.1038/s41467-021-25972-y","pdf_url":"","summary_zh":"結合多方同態加密與聯邦分析設計 FAMHE，不匯集病患資料即可高精度重現腫瘤與基因研究。","has_ai":true,"ai_paradigm":"聯邦統計分析 / 精準醫療模型","ai_models":"Kaplan-Meier 存活分析、GWAS 全基因組關聯分析","problem_solved":"克服各醫院受隱私法規限制無法集中病患原始數據，導致難以進行跨中心臨床與基因研究的困境。","application_modality":"醫療 / 基因","application_detail":"跨多所醫院的腫瘤學存活率分析與醫學遺傳學全基因組關聯研究 (GWAS)","innovation_type":"系統/硬體架構創新","review_text":"登上 Nature Communications 的跨領域典範作：成功把理論上的多方同態加密轉化為能精準復現真實醫學論文結果的聯邦系統，大幅降低多中心醫學研究合規門檻。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"Nature Communications","citations":167,"citation_note":"Crossref","year":2021,"abstract_excerpt":"Abstract Using real-world evidence in biomedical research, an indispensable complement to clinical trials, requires access to large quantities of patient data that are typically held separately by multiple healthcare institutions. We propose FAMHE, a novel federated analytics system that, based on multiparty homomorphic encryption (MHE), enables privacy-p..."},
+{"id":15,"code":"A14","pool":"published","title":"Homomorphic Encryption for Machine Learning in Medicine and Bioinformatics","authors":"Alexander Wood, Kayvan Najarian, Delaram Kahrobaei","url":"https://doi.org/10.1145/3394658","pdf_url":"","summary_zh":"綜述 FHE 在醫學與生物資訊的應用，涵蓋病歷分類、訓練及安全基因組比對實作。","has_ai":true,"ai_paradigm":"多元 AI 綜述（醫療機器學習）","ai_models":"深度學習、決策樹、Naive Bayes","problem_solved":"盤點如何在嚴格醫療隱私法規下，直接於密文域進行診斷分類、模型訓練與基因親緣分析。","application_modality":"醫療 / 基因","application_detail":"醫療影像/臨床分類、GWAS 與親子/祖源基因檢測之密文機器學習","innovation_type":"綜述/標準/安全分析","review_text":"ACM CSUR 高引用經典綜述，詳細整理早期醫療 FHE 模型與開源庫的實作方式；不過寫於 2020 年，尚未涵蓋近年 CKKS Bootstrapping 與硬體加速後的最新效能表現。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"ACM Computing Surveys","citations":164,"citation_note":"Crossref","year":2020,"abstract_excerpt":"Machine learning and statistical techniques are powerful tools for analyzing large amounts of medical and genomic data. On the other hand, ethical concerns and privacy regulations prevent free sharing of this data. Encryption techniques such as fully homomorphic encryption (FHE) enable evaluation over encrypted data. Using FHE, machine learning models suc..."},
+{"id":16,"code":"A15","pool":"published","title":"Multiparty Homomorphic Encryption from Ring-Learning-with-Errors","authors":"Christian Mouchet, Juan Troncoso-Pastoriza, Jean-Philippe Bossuat et al.","url":"https://doi.org/10.2478/popets-2021-0071","pdf_url":"","summary_zh":"提出 RLWE 多方 BFV 協議並實作於 Lattigo，將通訊量降至參與人數線性級。","has_ai":false,"ai_paradigm":"無（純多方同態密碼與安全計算）","ai_models":"無（支援 PIR、PSI 與 Beaver 三元組生成電路）","problem_solved":"傳統 MPC 通訊複雜度隨參與人數呈平方成長，本文藉非互動式密文電路求值將其降至線性，可擴展至數千方。","application_modality":"資料庫 / 向量檢索","application_detail":"大規模 PIR 私密查詢、PSI 私密集合交集與 MPC 離線 Beaver 三元組生成","innovation_type":"全新方法/理論突破","review_text":"極具影響力的 MHE+MPC 基礎架構論文，直接奠定知名 Go 開源庫 Lattigo 的核心能力，支援數千方協作運算與低通訊開銷（註：安全模型採半誠實假設）。","tier":"專業會議/期刊","tier_rank":3,"venue":"Proceedings on Privacy Enhancing Technologies (PoPETS)","citations":134,"citation_note":"Crossref","year":2021,"abstract_excerpt":"Abstract We propose and evaluate a secure-multiparty-computation (MPC) solution in the semi-honest model with dishonest majority that is based on multiparty homomorphic encryption (MHE). To support our solution, we introduce a multiparty version of the Brakerski-Fan-Vercauteren homomorphic cryptosystem and implement it in an open-source library. MHE-based..."},
+{"id":17,"code":"A16","pool":"published","title":"HealthLock: Blockchain-Based Privacy Preservation Using Homomorphic Encryption in Internet of Things Healthcare Applications","authors":"Aitizaz Ali, Bander Ali Saleh Al-rimy, Faisal S. Alsubaei et al.","url":"https://doi.org/10.3390/s23156762","pdf_url":"","summary_zh":"整合區塊鏈智能合約權限控制與同態加密，打造兼顧審計追蹤與密文分析的 IoT 醫療系統。","has_ai":false,"ai_paradigm":"無（醫療 IoT 存取控制與密文處理）","ai_models":"無（密碼學與區塊鏈系統整合）","problem_solved":"傳統區塊鏈交易紀錄透明導致病患健康資料隱私暴露，而傳統加密無法讓授權單位直接分析密文。","application_modality":"醫療 / 基因","application_detail":"物聯網智慧醫療資料共用、細粒度智能合約權限管控與可審計交易紀錄","innovation_type":"既有方法組合應用","review_text":"典型的「區塊鏈＋智能合約＋HE」跨領域應用整合論文，重點在於建構完整的 IoT 醫療資料授權與稽核流程，密碼學底層本身並無原創演算法突破。","tier":"一般期刊/會議","tier_rank":2,"venue":"Sensors","citations":149,"citation_note":"Crossref","year":2023,"abstract_excerpt":"The swift advancement of the Internet of Things (IoT), coupled with the growing application of healthcare software in this area, has given rise to significant worries about the protection and confidentiality of critical health data. To address these challenges, blockchain technology has emerged as a promising solution, providing decentralized and immutabl..."},
+{"id":18,"code":"A17","pool":"published","title":"Exploring Homomorphic Encryption and Differential Privacy Techniques towards Secure Federated Learning Paradigm","authors":"Rezak Aziz, Soumya Banerjee, Samia Bouzefrane et al.","url":"https://doi.org/10.3390/fi15090310","pdf_url":"","summary_zh":"對比同態加密與差分隱私在聯邦學習的優劣，探討隱私預算、收斂性與算力成本權衡。","has_ai":true,"ai_paradigm":"聯邦學習 (FL)","ai_models":"聯邦學習防禦架構比較（綜述文獻）","problem_solved":"針對聯邦學習面對梯度反推攻擊的脆弱性，釐清何時該選用計算重的 HE 或加雜訊影響準確率的 DP。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"次世代網路環境下安全聯邦學習系統的隱私技術選型分析","innovation_type":"綜述/標準/安全分析","review_text":"適合入門者釐清「HE vs. DP」差異與互補性的文獻回顧，聚焦於隱私與收斂性的權衡討論，但未提出新的融合演算法或實證基準。","tier":"一般期刊/會議","tier_rank":2,"venue":"Future Internet","citations":135,"citation_note":"Crossref","year":2023,"abstract_excerpt":"The trend of the next generation of the internet has already been scrutinized by top analytics enterprises. According to Gartner investigations, it is predicted that, by 2024, 75% of the global population will have their personal data covered under privacy regulations. This alarming statistic necessitates the orchestration of several security components t..."},
+{"id":19,"code":"A18","pool":"published","title":"Practical solutions in fully homomorphic encryption: a survey analyzing existing acceleration methods","authors":"Yanwei Gong, Xiaolin Chang, Jelena Mišić et al.","url":"https://doi.org/10.1186/s42400-023-00187-4","pdf_url":"","summary_zh":"調查 2019–2022 年 FHE 軟硬體加速方案，建立評估指標並系統比較優缺點與未來方向。","has_ai":false,"ai_paradigm":"無（純 FHE 加速方案綜述）","ai_models":"無（從演算法與硬體兩軸比較加速技術）","problem_solved":"整理 FHE 高算力與儲存開銷下的各式加速方案，彌補當時缺乏演算法與硬體雙視角統一對比的空缺。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"雲端外包計算與多方安全計算之 FHE 加速策略評估","innovation_type":"綜述/標準/安全分析","review_text":"分類架構清晰的 FHE 加速技術調查報告，但資料僅收錄至 2022 年且主要基於文獻數據對比，缺乏如 ACM CSUR SoK 般的實際硬體環境復現評測。","tier":"專業會議/期刊","tier_rank":3,"venue":"Cybersecurity","citations":55,"citation_note":"Crossref","year":2024,"abstract_excerpt":"Abstract Fully homomorphic encryption (FHE) has experienced significant development and continuous breakthroughs in theory, enabling its widespread application in various fields, like outsourcing computation and secure multi-party computing, in order to preserve privacy. Nonetheless, the application of FHE is constrained by its substantial computing overh..."},
+{"id":20,"code":"A19","pool":"published","title":"Privacy-Preserving Speaker Recognition with Cohort Score Normalisation","authors":"Andreas Nautsch, Jose Patino, Amos Treiber et al.","url":"https://doi.org/10.21437/interspeech.2019-2638","pdf_url":"https://arxiv.org/pdf/1907.03454v1","summary_zh":"首創結合 MPC 與二值化語音特徵的同態說話人辨識分數正規化，解決數千次比對算力瓶頸。","has_ai":true,"ai_paradigm":"語音生物辨識 AI（PLDA + MPC/HE）","ai_models":"PLDA（機率線性判別分析）搭配二值化語音表徵","problem_solved":"語音聲紋辨識需要執行數千次群組分數正規化 (Cohort Score Normalisation)，在傳統密文域運算耗時到完全不可行。","application_modality":"音訊 / 語音 / 生理訊號","application_detail":"符合 GDPR 隱私規範的語音生物特徵驗證與遠端說話人辨識系統","innovation_type":"方法改良/工程優化","review_text":"語音隱私領域少見的先驅作：將難以直接同態計算的群組正規化轉為二值特徵＋MPC 剪枝，成功換取可行算力，但代價是二值化會損耗部分 Rank-1 辨識精度。","tier":"專業會議/期刊","tier_rank":3,"venue":"Interspeech 2019","citations":10,"citation_note":"Crossref","year":2019,"abstract_excerpt":"In many voice biometrics applications there is a requirement to preserve privacy, not least because of the recently enforced General Data Protection Regulation (GDPR). Though progress in bringing privacy preservation to voice biometrics is lagging behind developments in other biometrics communities, recent years have seen rapid progress, with secure compu..."},
+{"id":21,"code":"A20","pool":"published","title":"Homomorphic Encryption for Speaker Recognition: Protection of Biometric Templates and Vendor Model Parameters","authors":"Andreas Nautsch, Sergey Isadskiy, Jascha Kolberg et al.","url":"https://doi.org/10.21437/odyssey.2018-3","pdf_url":"https://arxiv.org/pdf/1803.03559v1","summary_zh":"提出雙架構 Paillier 加密說話人辨識系統，同時保護用戶聲紋模板與廠商比較器模型參數。","has_ai":true,"ai_paradigm":"語音生物辨識 AI（i-vector 生成模型）","ai_models":"i-vector 說話人表徵 + 雙共變異數生成比較器","problem_solved":"滿足歐盟隱私與支付法規要求（不可連結性、不可逆性、可更新性），同時防止供應商核心語音模型參數外洩。","application_modality":"音訊 / 語音 / 生理訊號","application_detail":"商業聲紋驗證平台（NIST i-vector 基準驗證）之雙向隱私保護","innovation_type":"既有方法組合應用","review_text":"早期將 Paillier 應用於 i-vector 語音辨識的代表作，巧妙在第二架構中把模型參數一併加密以便多客戶安全部署；不過受限於 Paillier 僅支援加法同態與早期特徵範式。","tier":"專業會議/期刊","tier_rank":3,"venue":"Odyssey 2018 (The Speaker and Language Recognition Workshop)","citations":19,"citation_note":"Crossref","year":2018,"abstract_excerpt":"Data privacy is crucial when dealing with biometric data. Accounting for the latest European data privacy regulation and payment service directive, biometric template protection is essential for any commercial application. Ensuring unlinkability across biometric service operators, irreversibility of leaked encrypted templates, and renewability of e.g., vo..."},
+{"id":22,"code":"A21","pool":"published","title":"Quantized Approximate Signal Processing (QASP): Towards Homomorphic Encryption for audio","authors":"Tu Duyen Nguyen, Adrien Lesage, Clotilde Cantini et al.","url":"http://arxiv.org/abs/2505.10500v1","pdf_url":"https://arxiv.org/pdf/2505.10500v1","summary_zh":"提出 QASP 量化管線，首度於 FHE 完整執行 STFT/MFCC 與音訊 CNN。","has_ai":true,"ai_paradigm":"深度學習推論 (音訊訊號 + CNN)","ai_models":"量化卷積神經網路 (Quantized CNN) + STFT / Mel / MFCC / Gammatone","problem_solved":"過去對音訊套用 FHE 最大斷點在於無法低成本加密計算 STFT 等時頻特徵轉換，難以實現端到端原始音訊隱私分析。","application_modality":"音訊 / 語音 / 生理訊號","application_detail":"語音辨識、聲樂訓練分類與心理健康語音監測之全密文音訊管線 (VocalSet / OxVoc)","innovation_type":"系統/硬體架構創新","review_text":"補足「原始音訊進、隱私分類出」的關鍵拼圖！透過近似 STFT 與位元量化設計，同時壓低算力與誤差率，大幅推進音訊 FHE 的實用性（目前仍為 arXiv 預印本）。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.SD / cs.CR)","citations":0,"citation_note":"arXiv 2025 預印本","year":2025,"abstract_excerpt":"Audio and speech data are increasingly used in machine learning applications such as speech recognition, speaker identification, and mental health monitoring. However, the passive collection of this data by audio listening devices raises significant privacy concerns. Fully homomorphic encryption (FHE) offers a promising solution by enabling computations o..."},
+{"id":23,"code":"A22","pool":"published","title":"ABC-FHE : A Resource-Efficient Accelerator Enabling Bootstrappable Parameters for Client-Side Fully Homomorphic Encryption","authors":"Sungwoong Yune, Hyojeong Lee, Adiwena Putra et al.","url":"http://arxiv.org/abs/2506.08461v1","pdf_url":"https://arxiv.org/pdf/2506.08461v1","summary_zh":"設計客戶端低功耗 FHE 晶片 ABC-FHE，支援大參數編解碼並較 CPU 快逾千倍。","has_ai":false,"ai_paradigm":"無（客戶端 FHE 專用硬體晶片）","ai_models":"無（CKKS 客戶端 Encode/Encrypt/Decode/Decrypt 專用硬體）","problem_solved":"伺服器端加速器雖多，但支援 Bootstrapping 大參數時客戶端的編碼與加解密反而成為高耗能、高記憶體瓶頸。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"28nm 邊緣/終端裝置高能效 FHE 客戶端加速晶片（僅 28.6mm²、5.65W）","innovation_type":"系統/硬體架構創新","review_text":"DAC 2025 頂會硬體強作！精準切入過往被忽視的「客戶端」算力瓶頸，以可重構 NTT/FFT 引擎與片上隨機數生成器消減記憶體需求，極具邊緣晶片落地價值。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"DAC 2025 (62nd IEEE/ACM Design Automation Conference)","citations":0,"citation_note":"arXiv 2025 預印本","year":2025,"abstract_excerpt":"As the demand for privacy-preserving computation continues to grow, fully homomorphic encryption (FHE)-which enables continuous computation on encrypted data-has become a critical solution. However, its adoption is hindered by significant computational overhead, requiring 10000-fold more computation compared to plaintext processing. Recent advancements in..."},
+{"id":24,"code":"B00","pool":"frontier2026","title":"Felid: A Flexible and Efficient Design for Transformer Fine-Tuning over Encrypted Data","authors":"Linru Zhang, Jun Jie Sim, Xiangning Wang et al.","url":"http://arxiv.org/abs/2611.27175v1","pdf_url":"https://arxiv.org/pdf/2611.27175v1","summary_zh":"提出可變批次打包與融合啟動函數之 FHE 降噪法，將加密 BERT 微調速度提升 8 倍。","has_ai":true,"ai_paradigm":"深度學習微調 (LLM/Transformer)","ai_models":"2 層類 BERT Transformer 模型","problem_solved":"解決非互動式密文 Transformer 微調過程中，矩陣旋轉、重線性化與重複 Bootstrapping 造成的極高延遲。","application_modality":"文字 / LLM","application_detail":"雲端無需來回通訊的非互動式 LLM / Transformer 隱私保護微調 (650秒完成16筆微調)","innovation_type":"全新方法/理論突破","review_text":"獲選 NeurIPS 2026 Oral 的頂尖工作！將「元素級啟動函數」直接摺疊進 Functional Bootstrapping，使矩陣旋轉減 30 倍、降噪減 2.5 倍，不過實測仍僅達 2 層 BERT 規模。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"NeurIPS 2026 (Oral)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Fully Homomorphic Encryption (FHE) enables non-interactive, privacy-preserving transformer fine-tuning, protecting highly sensitive data as inputs to large language models. Prior work has predominantly pursued efficiency gains through architectural refinements, yet overall performance remains bounded by the substantial cost inherent in encrypted computati..."},
+{"id":25,"code":"B01","pool":"frontier2026","title":"CipherFlow: Compiling AI Programs for Efficient Cryptographically Secure Inference","authors":"Hedong Zhang, Mengxin Zheng, Qian Lou","url":"http://arxiv.org/abs/2611.01450v1","pdf_url":"https://arxiv.org/pdf/2611.01450v1","summary_zh":"推出 CipherFlow 編譯器，自動為 AI 計算圖規劃跨硬體 HE/MPC 排程。","has_ai":true,"ai_paradigm":"深度學習推論 (LLM & 視覺編譯器)","ai_models":"BERT-base, Vision Transformer (ViT)","problem_solved":"AI 開發者難以手動拿捏 HE/MPC 原語組合，且靜態混合排程無法適應不同 GPU、CPU 與網路頻寬環境。","application_modality":"文字 / LLM","application_detail":"自動將高階 AI 模型編譯為跨硬體/網路延遲最佳化之加密推論程式（提速達 16.5x–22x）","innovation_type":"系統/硬體架構創新","review_text":"NeurIPS 2026 系統編譯代表作！透過實測微基準與狀態展開規劃器把密碼原語選擇完全從模型開發解耦，對降低加密 AI 開發門檻具重大貢獻。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"NeurIPS 2026","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Cryptographically secure inference faces two practical challenges: making secure programming accessible to AI developers and data scientists, and achieving efficient execution across deployment environments. Developers must compose cryptographic primitives correctly, while performance depends on hardware, networks, and evolving ciphertext states. We prese..."},
+{"id":26,"code":"B02","pool":"frontier2026","title":"MOAI: Module-Optimizing Architecture for non-interactive secure transformer Inference","authors":"Linru Zhang, Xiangning Wang, Jun Jie Sim et al.","url":"http://arxiv.org/abs/2611.13641v1","pdf_url":"https://arxiv.org/pdf/2611.13641v1","summary_zh":"提出免旋轉 Softmax 與混合打包架構 MOAI，加速非互動式 LLM 密文推論。","has_ai":true,"ai_paradigm":"深度學習推論 (LLM/Transformer)","ai_models":"BERT-base, LLaMA-3-8B","problem_solved":"消除 Transformer 跨層密文格式轉換開銷，並消減佔據加密矩陣與非線性運算絕大部分時間的昂貴 HE 旋轉操作。","application_modality":"文字 / LLM","application_detail":"單 GPU 環境下的高效率非互動式 BERT 與 LLaMA-3-8B 密文推論（較 THOR 快 52.8%）","innovation_type":"系統/硬體架構創新","review_text":"ICLR 2026 亮點架構且已開源：針對性砍掉 BERT-base 中多達 2,448 次密文旋轉並拓展至 LLaMA-3-8B；但單輸入攤銷仍需 2.36 分鐘，距離即時生成仍有距離。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"ICLR 2026","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Privacy concerns have been raised in Large Language Models (LLM) inference when models are deployed in Cloud Service Providers (CSP). Homomorphic encryption (HE) offers a promising solution by enabling secure inference directly over encrypted inputs. However, the high computational overhead of HE remains a major bottleneck. To address this challenge, we p..."},
+{"id":27,"code":"B03","pool":"frontier2026","title":"Batch, Pack, and Prove: More Efficient Verifiable Computation for CKKS","authors":"Ignacio Cascudo, Anamaria Costache, Daniele Cozzo et al.","url":"http://arxiv.org/abs/2611.16922v1","pdf_url":"https://arxiv.org/pdf/2611.16922v1","summary_zh":"透過批次多項式承諾與代數打包技術，將可驗證 CKKS 計算的證明尺寸與驗證時間降數個量級。","has_ai":true,"ai_paradigm":"深度學習推論（可驗證加密神經網路）","ai_models":"通用神經網路架構 (Generic Neural Network)","problem_solved":"防止雲端執行 CKKS 密文運算時偷工減料或造假，並消除現有可驗證 FHE 在範圍證明上高達 O(N) 的龐大開銷。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"外包雲端密文計算之「計算正確性與完整性」亞線性快速零知識驗證","innovation_type":"全新方法/理論突破","review_text":"密碼學旗艦頂會 ASIACRYPT 2026 錄取作（92 頁完整版），針對 Cascudo et al. (CRYPTO '25) 的可擴展性瓶頸提出 BatchFold 與 SparsePack，屬紮實的密碼理論突破。","tier":"頂會 (CCF-A)","tier_rank":5,"venue":"ASIACRYPT 2026","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"An important challenge in homomorphic encryption (HE) is ensuring the integrity of the encrypted computations. Although verifiable computation can address this in theory, making it practical is far from trivial. [Cascudo et al. CRYPTO 2025] recently proposed a solution to this problem for the CKKS scheme. In particular, they propose new succinct arguments..."}
+];
+const PAPERS_3 = [
+{"id":28,"code":"B04","pool":"frontier2026","title":"Northstar: Efficient Verifiable Negacyclic Polynomial Arithmetic with Applications to Encrypted Lattice-based Multi-Asset ERC-20 and Verifiable FHE","authors":"Yeoh Wei Zhu, Shaltiel Eloul, Yash Satsangi et al.","url":"http://arxiv.org/abs/2611.34417v1","pdf_url":"https://arxiv.org/pdf/2611.34417v1","summary_zh":"提出原生驗證負循環多項式算術的 STARK 技術 Northstar，實現鏈上可驗證加密多資產代幣。","has_ai":false,"ai_paradigm":"無（可驗證 FHE + ZKP + 區塊鏈）","ai_models":"無（格密碼 STARK 證明與加密 ERC-20 智能合約）","problem_solved":"在資源極度受限的區塊鏈智能合約上，驗證格密碼與 FHE 負循環多項式運算正確性成本極為高昂。","application_modality":"金融 / 區塊鏈 / 能源","application_detail":"支援約千種加密資產的隱私鏈上 ERC-20 智能合約與可驗證 FHE 計算","innovation_type":"全新方法/理論突破","review_text":"已獲金融密碼學核心會議 FC 2027 錄用：巧妙將 FHE 底層負循環多項式運算對齊 STARK 證明系統，在鏈上實證加密多資產驗證的部署可行性。","tier":"專業會議/期刊","tier_rank":3,"venue":"Financial Cryptography and Data Security (FC 2027)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Lattice-based cryptography can be used to construct a variety of post-quantum cryptographic schemes, ranging from standard cryptographic primitives such as digital signatures and encryption, to fully homomorphic encryption (FHE). However, the verification of correct lattice computations remains relatively expensive, particularly for computationally intens..."},
+{"id":29,"code":"B05","pool":"frontier2026","title":"Trustworthy Distributed Machine Learning in Cloud-Edge-IoT Systems: A Heterogeneity-Aware Survey of Security, Privacy, and Robustness","authors":"Long Dang, Ali Alfatemi, Kaiqi Xiong et al.","url":"https://doi.org/10.1109/JIOT.2026.3742225","pdf_url":"https://arxiv.org/pdf/2610.38793v1","summary_zh":"以「統計、系統與信任異質性」為視角，綜述雲邊端分散式與聯邦學習的攻防與 HE/MPC 防禦。","has_ai":true,"ai_paradigm":"聯邦學習與分散式學習 (FL/DML)","ai_models":"聯邦學習多樣異質模型綜述","problem_solved":"傳統分散式 AI 安全研究常假設資料與設備均質，忽略真實 Cloud-Edge-IoT 中 Non-IID 與算力落差對隱私防禦的衝擊。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"雲端－邊緣－物聯網異質環境下之可信任分散式 AI 與安全聚合基準設計","innovation_type":"綜述/標準/安全分析","review_text":"IEEE IoT Journal Q1 頂刊全面綜述，將 HE、MPC、TEE、DP 與中毒/後門防禦納入統一「異質性」評估框架，對系統安全研究者的實驗基準設計很有幫助。","tier":"頂刊 (Q1)","tier_rank":4,"venue":"IEEE Internet of Things Journal","citations":0,"citation_note":"Crossref","year":2026,"abstract_excerpt":"Distributed machine learning (DML), including conventional distributed training and federated learning (FL), enables collaborative model development across cloud-edge-IoT systems without fully centralizing raw data. However, distributing data, computation, updates, and orchestration increases the attack surface and introduces coupled challenges across pri..."},
+{"id":30,"code":"B06","pool":"frontier2026","title":"BlockGuard: Serverless Selective Homomorphic Encryption for Federated Learning","authors":"Amine Barrak","url":"https://doi.org/10.1145/3861043.3861052","pdf_url":"https://arxiv.org/pdf/2612.00377v1","summary_zh":"為無伺服器雲函數設計區塊級分片選擇性同態加密 BlockGuard，解決加密模型超出記憶體上限問題。","has_ai":true,"ai_paradigm":"聯邦學習 (FL)","ai_models":"ResNet-18, ResNet-34","problem_solved":"Serverless 函數記憶體有限（如 AWS Lambda 3GB），全量 HE 密文過於龐大無法塞入，單機選擇性加密又無法平行。","application_modality":"圖片 / 影像","application_detail":"AWS Lambda 無伺服器架構下的平行安全聯邦影像分類模型聚合（成本降 7 倍）","innovation_type":"方法改良/工程優化","review_text":"具高度實務警覺的工程優化！不僅加速 1.9–2.1x 並把分片壓在 1.4GB 內，作者還誠實揭露「只加密約 10% 權重時，攻擊者仍可單靠未加密權重還原訓練影像」的根本限制。","tier":"專業會議/期刊","tier_rank":3,"venue":"ACM WoAIS '26 (Middleware 2026 Workshop)","citations":0,"citation_note":"Crossref","year":2026,"abstract_excerpt":"Federated learning (FL) clients share model updates that can leak their training data. Homomorphic encryption (HE) lets the server sum the updates while they stay encrypted. Serverless functions can run this aggregation in parallel and avoid paying for a server that idles most of each round. HE ciphertexts, however, are many times larger than the weights,..."},
+{"id":31,"code":"B07","pool":"frontier2026","title":"AutoPoly-HE: Autonomous Design of Polynomial Activations for Privacy-Preserving Encrypted Inference","authors":"Zeinab Elkhatib, Kamrul Hasan, Ali Sekmen et al.","url":"http://arxiv.org/abs/2610.19325v1","pdf_url":"https://arxiv.org/pdf/2610.19325v1","summary_zh":"提出 AutoPoly-HE 自動為不同 CNN 與 ViT 挑選多項式啟動函數以加速加密推論。","has_ai":true,"ai_paradigm":"深度學習推論 (CNN 與 Vision Transformer)","ai_models":"ResNet-18, ResNet-34, ResNet-50, ViT-S/16, ViT-B/16, ViT-L/16","problem_solved":"人工設計的非線性啟動函數多項式近似無法泛化到不同模型結構與複雜資料集，且 CNN 在任務變複雜時精度驟降。","application_modality":"圖片 / 影像","application_detail":"醫療、金融與基礎設施監測場景下的自動化密文影像模型推論","innovation_type":"方法改良/工程優化","review_text":"已獲 IEEE GLOBECOM 2026 錄取：以自動化搜尋取代人工手調近似係數，並有趣地驗證出 ViT 在多項式近似下比 CNN 更耐受精度退化；創新偏工程調優層級。","tier":"專業會議/期刊","tier_rank":3,"venue":"IEEE GLOBECOM 2026","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Privacy-preserving machine learning has become critical for deploying artificial intelligence in sensitive domains such as healthcare, finance, and infrastructure monitoring. Homomorphic encryption (HE) enables secure inference on encrypted data. Despite its advantages, HE is not compatible with nonlinear activation functions found in machine learning mod..."},
+{"id":32,"code":"B08","pool":"frontier2026","title":"A Combined Streaming FPGA Architecture for Client-Side CKKS Encoding and Encryption","authors":"Joseph Kurina, Bogdan Pasca, Suleyman Demirsoy et al.","url":"http://arxiv.org/abs/2610.27204v1","pdf_url":"https://arxiv.org/pdf/2610.27204v1","summary_zh":"在 FPGA 打造融合浮點編碼與六模數平行運算的串流架構，為客戶端高速產生 CKKS 密文。","has_ai":false,"ai_paradigm":"無（純 FPGA 客戶端硬體架構）","ai_models":"無（針對 N=8192 參數之 CKKS 客戶端 Encode & Encrypt）","problem_solved":"傳統共用硬體方案必須分時執行浮點編碼與整數加密；本文透過片上資料流交換消除片外記憶體往返延遲。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"Altera Agilex 7 FPGA 客戶端即時高速 CKKS 密文封裝（每秒 5,143 個完整密文）","innovation_type":"系統/硬體架構創新","review_text":"IEEE FPT 2026 錄取作，展現紮實的 RTL/HLS 硬體管線工程設計，在 471 MHz 下較單執行緒 SEAL-Embedded CPU 提升逾 45 倍吞吐量，極適合邊緣感測端即時上雲。","tier":"專業會議/期刊","tier_rank":3,"venue":"IEEE FPT 2026 (International Conference on Field Programmable Technology)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Homomorphic encryption allows a computing service to process encrypted data, but the client must first encode and encrypt its inputs. Sharing hardware between floating-point encoding and modular encryption reduces area but requires those transform roles to execute at different times. We present a streaming FPGA architecture for CKKS encoding and encryptio..."},
+{"id":33,"code":"B09","pool":"frontier2026","title":"FBAN: A Fully Homomorphic Encryption Compatible Bottleneck Attention Network for Privacy-Preserving Behavioral Authentication","authors":"Jichao Xiong, Atsuko Miyaji, Jiageng Chen","url":"http://arxiv.org/abs/2610.08174v1","pdf_url":"https://arxiv.org/pdf/2610.08174v1","summary_zh":"結合量化瓶頸注意力網路 FBAN 與 TFHE 電路編譯，實現保護觸控行為特徵的連續身份驗證。","has_ai":true,"ai_paradigm":"深度學習推論（量化注意力網路 + TFHE）","ai_models":"FBAN (TFHE-compatible Bottleneck Attention Network)","problem_solved":"雲端連續行為驗證會暴露敏感觸控軌跡，而標準 Attention 非線性運算在 FHE 下算力開銷極高。","application_modality":"音訊 / 語音 / 生理訊號","application_detail":"行動裝置觸控行為生物特徵連續身份驗證（抗重放與冒充攻擊）","innovation_type":"系統/硬體架構創新","review_text":"ICICS 2026 錄取作，將量化感知訓練與純整數 TFHE 電路緊密銜接，並附帶抗重放與 IND-CPA 形式化安全證明，是行為生物特徵結合 TFHE 的完整端到端方案。","tier":"專業會議/期刊","tier_rank":3,"venue":"ICICS 2026 (28th International Conference on Information and Communications Security)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Continuous authentication (CA) strengthens session security by repeatedly verifying the user during device interaction, yet it inherently relies on highly sensitive behavioral traces (e.g., fine-grained touch dynamics) that are often outsourced to cloud/edge services for scalable inference. This raises a fundamental privacy-in-use challenge: protecting be..."},
+{"id":34,"code":"B10","pool":"frontier2026","title":"Privacy-Preserving Text Inference for Health-Misinformation Classification and Semantic Retrieval","authors":"Jasleen Kaur, Chloé Cachet, Koray Karabina et al.","url":"http://arxiv.org/abs/2610.20796v3","pdf_url":"https://arxiv.org/pdf/2610.20796v3","summary_zh":"設計基於 CKKS 的加密文字分類與語意檢索系統，防護醫療假訊息查詢過程中的病患隱私。","has_ai":true,"ai_paradigm":"深度學習推論與檢索 (NLP 嵌入模型)","ai_models":"BioBERT, MPNet (PCA降維), TF-IDF (SVD降維), ISCC-SCT","problem_solved":"病患詢問醫療真偽查詢可能暴露自身病情，但純密文遍歷 7,128 筆語意向量檢索原先耗時逾 222 秒且傳輸達 6GB。","application_modality":"文字 / LLM","application_detail":"公共衛生與醫療假訊息判別（準確率 0.971）及密文語意向量檢索（延遲壓至 5.17 秒）","innovation_type":"既有方法組合應用","review_text":"SMASH 2026 錄取作：務實地以 CKKS SIMD 打包結合現成 BioBERT/MPNet 嵌入達成零精度損耗的加密檢索與分類，傳輸量由 6.11 GB 劇降至 2.13 MB，屬優秀應用工程。","tier":"專業會議/期刊","tier_rank":3,"venue":"SMASH 2026","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Health-misinformation analysis presents a dual challenge: misleading claims can affect public well-being, while systems designed to detect them may expose sensitive user-submitted text. This motivates privacy-preserving inference for public-health applications in which user queries may contain confidential medical information and trained models and refere..."},
+{"id":35,"code":"B11","pool":"frontier2026","title":"Hybrid DeepXAI Fusion Network for Interpretable Big Data Analytics and Secure Cloud Decision-Making Systems","authors":"B. Nancharaiah, Ramakrishna Kolikipogu, J. Sulthan Alikhan et al.","url":"https://doi.org/10.1142/S0218213026400154","pdf_url":"https://arxiv.org/pdf/2610.20661v1","summary_zh":"整合 CNN、Transformer 與 GNN 搭配 XAI、HE 及區塊鏈進行雲端聯邦決策。","has_ai":true,"ai_paradigm":"深度學習 + 可解釋 AI (XAI) + 聯邦學習","ai_models":"1D-CNN, Transformer Encoder, GNN, CAM 注意力融合","problem_solved":"意圖同時解決大數據雲端決策模型的黑箱不可解釋性、跨機構資料隱私外洩與審計追蹤問題。","application_modality":"金融 / 區塊鏈 / 能源","application_detail":"醫療、金融與能源大數據之可解釋安全雲端聯邦決策系統","innovation_type":"既有方法組合應用","review_text":"典型「多模組堆疊（CNN+Transformer+GNN+XAI+HE+區塊鏈）」的應用組合論文，發表於一般期刊 IJAIT；摘要雖宣稱 80,000 msg/s 高吞吐量，但未詳述同態運算本身開銷。","tier":"一般期刊/會議","tier_rank":2,"venue":"International Journal on Artificial Intelligence Tools (IJAIT)","citations":0,"citation_note":"Crossref","year":2026,"abstract_excerpt":"Big data analytics supports modern intelligent systems, but model complexity and limited transparency can undermine interpretability, trust, and security in decision-making. This paper presents the Hybrid DeepXAI Fusion Network, a deep learning framework that integrates temporal, relational, and contextual features with explainable artificial intelligence..."},
+{"id":36,"code":"B12","pool":"frontier2026","title":"Data Amount Heterogeneity Improves Performance in Federated Learning for Neuroimaging","authors":"Paul Kurian, Tamoghna Chattopadhyay, Abhijith Shaji et al.","url":"http://arxiv.org/abs/2610.38172v1","pdf_url":"https://arxiv.org/pdf/2610.38172v1","summary_zh":"實證同態加密聯邦學習中各醫院資料量不均（一大帶多小）反而比均質分配收斂更快且更準。","has_ai":true,"ai_paradigm":"聯邦學習 (FL)","ai_models":"聯邦深度學習分類模型（神經影像分析）","problem_solved":"醫療聯盟（如 ENIGMA）中各院結構性 MRI 病例數極度懸殊，過去常擔憂資料量不均會傷害同態聚合模型效度。","application_modality":"醫療 / 基因","application_detail":"跨醫療機構的阿茲海默症結構性腦部 MRI 影像加密聯邦分類","innovation_type":"方法改良/工程優化","review_text":"SIPAIM 2026 錄取的實證發現論文：並非提出新密碼協議，而是針對醫療聯邦學習中最真實的資料異質性現象進行實驗驗證，對實際醫院聯盟組網具參考價值。","tier":"專業會議/期刊","tier_rank":3,"venue":"SIPAIM 2026","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Federated Learning (FL) allows for secure analysis of distributed data without data sharing. We and others have successfully applied FL to neuroimaging tasks, such as Alzheimer's disease classification from structural magnetic resonance imaging (MRI). FL trains a deep learning model locally at each site, encrypts the local model parameters and sends them..."},
+{"id":37,"code":"B13","pool":"frontier2026","title":"COAST: Accurate and Efficient Homomorphic Softmax via Anchor Error Cancellation","authors":"Rui Li, Wenyuan Wu, Weijie Miao","url":"http://arxiv.org/abs/2612.00710v1","pdf_url":"https://arxiv.org/pdf/2612.00710v1","summary_zh":"提出誤差對消同態 Softmax 方法 COAST，降低 LLM 近似誤差並提速近五倍。","has_ai":true,"ai_paradigm":"深度學習推論 (LLM/Transformer)","ai_models":"Llama-3.1-8B, Qwen3.8-27B, Gemma-4-31B (明文驗證); 128金鑰加密實測","problem_solved":"Softmax 在動態範圍廣時需要極高乘法深度來近似指數與倒數，成為加密 Transformer 推論與降噪的核心效能瓶頸。","application_modality":"文字 / LLM","application_detail":"大型語言模型 (LLM) 密文推論中的高精度、低深度 O(log n) Softmax 算子","innovation_type":"全新方法/理論突破","review_text":"極為聰明的數值與密碼融合創新！利用粗糙對數配分錨點在歸一化階段自動抵銷共有誤差，兼顧理論誤差上界與實測高達 4.8x 提速；不過 LLM 本身驗證僅在明文模擬進行。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Softmax is expensive under homomorphic encryption because accurate approximation of its exponential and reciprocal operations over wide dynamic ranges requires high multiplicative depth and costly bootstrapping. We propose COAST, an accurate and efficient homomorphic softmax method that reconstructs probabilities from the original logits using a low-cost,..."},
+{"id":38,"code":"B14","pool":"frontier2026","title":"Encrypted Fixed-Point Multiplication in Quasilinear Complexity","authors":"Jung Hee Cheon, Junho Lee","url":"http://arxiv.org/abs/2611.32157v1","pdf_url":"https://arxiv.org/pdf/2611.32157v1","summary_zh":"提出聚焦編碼與誤差塑形，首度將任意深度的 CKKS 高精度定點數乘法與降噪降至準線性時間。","has_ai":false,"ai_paradigm":"無（純底層密碼演算法理論）","ai_models":"無（CKKS 高精度定點算術與子環分解 Bootstrapping）","problem_solved":"突破傳統高位元精度加密定點數乘法及 Bootstrapping 隨精度呈現平方級成長的漸近複雜度障礙。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"高精度科學計算、金融精算與數值穩健之 CKKS 通用密碼學基礎算術","innovation_type":"全新方法/理論突破","review_text":"CKKS 原作者 Jung Hee Cheon 團隊的純理論重磅突破！把線上乘法與降噪複雜度壓至 O(n log n) 準線性階，對高精度同態計算的長期理論發展意義深遠（目前僅偏漸近理論）。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Homomorphic encryption enables computation on encrypted data, but its high computational overhead remains a central obstacle. We overcome this obstacle asymptotically for high-precision fixed-point arithmetic. In this paper, we introduce focused encoding, which represents a fixed-point number of $n$-bit precision using a polynomial of degree $O(n/\\log n)$..."},
+{"id":39,"code":"B15","pool":"frontier2026","title":"TopoCryptoEEG: End-to-End Encrypted Framework for Brainprint Authentication","authors":"Qingyu Zeng, Lei Sun, Shuai Zhang et al.","url":"http://arxiv.org/abs/2611.31801v1","pdf_url":"https://arxiv.org/pdf/2611.31801v1","summary_zh":"提出端到端加密腦波生物驗證框架 TopoCryptoEEG，連同特徵擷取全數移至伺服器密文域執行。","has_ai":true,"ai_paradigm":"生醫訊號 AI（拓撲特徵融合 MLP）","ai_models":"TopoFuse-MLP（拓撲分支線性融合網路）","problem_solved":"揭露既有「僅加密萃取後特徵」的系統會被惡意客戶端利用連續分數反推出註冊腦紋模板，因而須全程加密原始前處理 EEG。","application_modality":"音訊 / 語音 / 生理訊號","application_detail":"高隱私腦波 (EEG) 連續身份驗證（HGD / BCICIV-2a 資料集，GPU 僅需 14ms）","innovation_type":"系統/硬體架構創新","review_text":"先從理論與實證攻破舊版架構漏洞，再提出從加密端到伺服器特徵萃取全密文執行的系統（GPU 14ms 較舊版快 18x），安全論證與系統實作俱佳，屬 2026 高品質預印本。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Brainprint authentication enables continuous identity verification, but EEG data are privacy-sensitive. Existing feature-level encrypted authentication (FLEA) schemes protect extracted features under a trusted-client assumption. We show theoretically and empirically that a compromised client with access to plaintext query features and continuous authentic..."},
+{"id":40,"code":"B16","pool":"frontier2026","title":"CAROUSEL: GPU-Accelerated Private Vector Search via Homomorphic Sketching","authors":"Sohaib, Divyakant Agrawal, Amr El Abbadi et al.","url":"http://arxiv.org/abs/2611.10622v1","pdf_url":"https://arxiv.org/pdf/2611.10622v1","summary_zh":"提出同態草圖壓縮私密向量檢索 CAROUSEL，於多 GPU 達成十億級向量高精度全庫加密搜尋。","has_ai":true,"ai_paradigm":"AI 向量嵌入檢索 (Private ANN)","ai_models":"高維度向量嵌入檢索 (BIGANN SIFT1B 10億筆向量)","problem_solved":"解決加密向量資料庫全庫評分後回傳與排序開銷過大，以及客戶端需預先下載龐大索引狀態的難題。","application_modality":"資料庫 / 向量檢索","application_detail":"支援即時增刪的十億級高維向量隱私相似性檢索 / RAG 基礎設施（1億筆僅 3.74 秒）","innovation_type":"全新方法/理論突破","review_text":"極具巧思的密碼＋壓縮演算法創新！利用乘冪放大差異並以純同態加法壓縮成對數級數量密文回傳，無需客戶端索引狀態且十億向量 Recall@100 達 0.9715，實用潛力極大。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Vector search on untrusted infrastructure exposes the query embedding, a faithful summary of the user's intent. Fully homomorphic encryption can hide the query, but existing approaches still require a full scan followed by ranking of encrypted scores. Scalable private systems avoid encrypted ranking by either sending scores from a single cluster to the cl..."}
+];
+const PAPERS_4 = [
+{"id":41,"code":"B17","pool":"frontier2026","title":"AscendFHE: Efficient Fully Homomorphic Encryption on Ascend NPUs","authors":"Honghui You, Haoping Yang, Wenzhe Wang et al.","url":"http://arxiv.org/abs/2611.29301v1","pdf_url":"https://arxiv.org/pdf/2611.29301v1","summary_zh":"打造昇騰 NPU 專用 CKKS 後端 AscendFHE，協同矩陣與向量核心使降噪與推論大幅加速。","has_ai":true,"ai_paradigm":"深度學習推論 (AI 晶片 FHE 後端)","ai_models":"ResNet-20, BERT-base, Llama-3-8B","problem_solved":"AI NPU 的運算單元偏重矩陣運算而本地記憶體狹小，導致高階多項式計算與運算元重組在 NPU 上形成效能瓶頸。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"於現成商規 AI 晶片 (Ascend 910B3 NPU) 執行 CKKS Bootstrapping 與深層 AI 加密推論","innovation_type":"系統/硬體架構創新","review_text":"巧妙借力現有大型 AI 基礎設施 NPU 來跑同態加密，透過雙任務管線重疊矩陣與向量核心並複用緩衝區，使 ResNet/BERT/Llama-3 推論快 1.59–2x、降噪快 4.61x。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Fully homomorphic encryption enables cloud servers to run neural networks on encrypted inputs. In CKKS, inference requires costly arithmetic on high-degree polynomials. On Ascend neural processing units, preparing operands and reconstructing intermediate results add to this cost, while limited local memory constrains parallel execution. We present AscendF..."},
+{"id":42,"code":"B18","pool":"frontier2026","title":"NPUFHE: An Efficient CKKS Execution System for Ascend NPUs","authors":"Ke Chang, Jian Wang, Xuan Xu et al.","url":"http://arxiv.org/abs/2611.29353v2","pdf_url":"https://arxiv.org/pdf/2611.29353v2","summary_zh":"為昇騰 NPU 優化 NTT 並整合 OpenFHE，將 ResNet-20 密文推論縮至十秒內。","has_ai":true,"ai_paradigm":"深度學習推論 (CNN/視覺 + OpenFHE NPU 後端)","ai_models":"ResNet-20 (CIFAR-10), MNIST 分類網路","problem_solved":"把 NTT 映射至 NPU 矩陣單元時，邊界模數恢復耗時、評估金鑰傳輸龐大與尾部負載不均問題嚴重拖慢系統。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"整合至 OpenFHE 的 NPU 端到端 CKKS 執行系統（0.95 秒全打包降噪、MNIST 19.8ms）","innovation_type":"系統/硬體架構創新","review_text":"相較 AscendFHE 偏微調算子管線，NPUFHE 更徹底從 OpenFHE 系統層打通 NTT 邊界模數優化、金鑰空間減半與負載均衡排程，實現 0.95 秒 NPU Bootstrapping 的亮眼工程成績。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Fully homomorphic encryption (FHE) enables computation directly on encrypted data, but its substantial computational cost hinders adoption in privacy-preserving artificial intelligence (AI) applications. Neural processing units (NPUs) already deployed in AI infrastructure provide a practical platform for FHE acceleration. However, after mapping the number..."},
+{"id":43,"code":"B19","pool":"frontier2026","title":"TurboFHE: An Efficient and Scalable Multi-GPU Framework for Homomorphic LLM Inference","authors":"Honghui You, Haoping Yang, Wenzhe Wang et al.","url":"http://arxiv.org/abs/2611.29244v1","pdf_url":"https://arxiv.org/pdf/2611.29244v1","summary_zh":"推出跨多張 GPU 自動編譯切分 CKKS LLM 推論的 TurboFHE，效能超越人工調校基準。","has_ai":true,"ai_paradigm":"深度學習推論 (LLM/Transformer 多GPU編譯)","ai_models":"BERT-Base, Llama-3-8B","problem_solved":"現有多 GPU 加密語言模型推論高度依賴專家手寫平行化排程，跨硬體拓撲與不同模型時難以擴展與泛化。","application_modality":"文字 / LLM","application_detail":"多張 A100 / RTX PRO 6000 GPU 叢集下的大規模加密 LLM 自動化推論","innovation_type":"系統/硬體架構創新","review_text":"針對多 GPU 平行推論的先進編譯器設計：在 8 張 GPU 上仍維持 79.3% 平行效率並超越專家手調版 1.24x，於單張 A100 較 THOR 提速 24.5x，展現顯著的系統工程價值。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Fully homomorphic encryption (FHE) enables privacy-preserving large language model inference but remains computationally intensive. Existing multi-GPU FHE inference systems rely on expert-crafted parallelization plans that generalize poorly across hardware platforms and applications. We present TurboFHE, a framework that automatically compiles CKKS infere..."},
+{"id":44,"code":"B20","pool":"frontier2026","title":"PRICE: Privacy-Preserving Image Classification in Mobile Edge-Cloud Computing with Homomorphic Encryption","authors":"Duc-Huy Nguyen, Bui Duc Manh, Chi-Hieu Nguyen et al.","url":"http://arxiv.org/abs/2610.25286v1","pdf_url":"https://arxiv.org/pdf/2610.25286v1","summary_zh":"提出邊緣提取明文特徵、雲端僅對緊湊嵌入跑 CKKS 推論的 PRICE，搭配新編碼提速逾 30 倍。","has_ai":true,"ai_paradigm":"深度學習推論 (邊緣-雲端切分 CNN)","ai_models":"切分式深度神經網路（於可信邊緣跑骨幹、雲端跑 CKKS 分類層）","problem_solved":"行動裝置將原始圖片全加密送雲端執行深層 CNN 會導致難以承受的延遲、密文膨脹與連線負載。","application_modality":"圖片 / 影像","application_detail":"行動邊緣－雲端協同運算中的低延遲影像分類（較 Halevi-Shoup 法提速 31.8x）","innovation_type":"方法改良/工程優化","review_text":"RowHyDiag 矩陣打包法確實大幅減少密文旋轉與通訊量，但系統設計依賴「可信邊緣端 (Trusted Edge)」假設且將大部分特徵提取放在明文完成，安全性強弱取決於邊緣節點信任度。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Cloud-assisted image classification enables many mobile AI applications, but transmitting raw images to the cloud raises significant privacy concerns. Homomorphic encryption (HE) allows computation over encrypted data; however, existing end-to-end HE-based inference pipelines incur prohibitive latency and computational overhead, limiting their feasibility..."},
+{"id":45,"code":"B21","pool":"frontier2026","title":"Privacy-Preserving GNN Inference on Financial Transaction Graphs via Homomorphic Encryption","authors":"H. Çağrı Bilgi, Kemal Mutluergil, Ceren Yıldırım et al.","url":"http://arxiv.org/abs/2610.18054v2","pdf_url":"https://arxiv.org/pdf/2610.18054v2","summary_zh":"設計以邊為中心、無須暴露交易特徵的 CKKS 圖神經網路推論架構，實現跨銀行聯合反洗錢。","has_ai":true,"ai_paradigm":"圖神經網路 (GNN)","ai_models":"邊中心圖神經網路 (Edge-centric GNN) + 複合符號多項式近似","problem_solved":"洗錢交易橫跨多家銀行，但法規禁止各行共享帳戶與交易屬性，傳統 GNN 聚合又難以在跨銀行加密圖上高效執行。","application_modality":"金融 / 區塊鏈 / 能源","application_detail":"跨金融機構聯合反洗錢 (AML) 交易圖即時密文偵測（IBM AML 基準，單筆均攤 1.65 秒）","innovation_type":"系統/硬體架構創新","review_text":"罕見且切中金融痛點的「HE + GNN」實作：把多重邊交易圖訊息傳遞重寫為關聯矩陣與明文－密文乘法，大幅簡化同態運算；假設中央伺服器已知圖拓撲結構（僅加密屬性）是實務折衷。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Anti-money laundering (AML) in financial networks requires modeling transaction patterns that span multiple institutions. In practice, however, banks cannot share account and transaction features due to strict privacy regulations. We propose a privacy-preserving graph neural network (GNN) inference framework tailored to this multi-bank setting. A central..."},
+{"id":46,"code":"B22","pool":"frontier2026","title":"Static Bootstrap Placement for Encrypted Language Model Decoding","authors":"Halil Ibrahim Kanpak, Didem Unat","url":"http://arxiv.org/abs/2610.04912v1","pdf_url":"https://arxiv.org/pdf/2610.04912v1","summary_zh":"建立全程於伺服器加密挑選並解碼生成的自回歸 LLM 系統 AR-HE，以靜態規則精準放置降噪點。","has_ai":true,"ai_paradigm":"深度學習推論 (自回歸 LLM 生成)","ai_models":"GPT-2 small (支援加密 KV Cache 與 Token 挑選迴圈)","problem_solved":"過去加密語言模型每生成一個字就得回傳客戶端重加密一次，無法在客戶端離線下由伺服器獨立完成自回歸文本生成。","application_modality":"文字 / LLM","application_detail":"客戶端送出提示詞即可離線的全伺服器自回歸密文文字生成","innovation_type":"全新方法/理論突破","review_text":"攻克「加密自回歸解碼迴圈」極難題的先驅工作！結合加密 KV Cache 使單 token 降噪次數從 11,751 次銳減至 1,072 次；但即使在 H100 上單 token 仍需 544 秒，離實用速度尚遠。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Language models increasingly serve prompts that carry private data, and secure inference under homomorphic encryption lets a client outsource the computation without revealing the prompt. Existing secure inference systems run a forward pass without consuming a token under encryption, and generating text with them requires a client round trip at every gene..."},
+{"id":47,"code":"B23","pool":"frontier2026","title":"HE-OFT: Privacy-Preserving One-Shot Federated Fine-Tuning under Homomorphic Encryption","authors":"Halil İbrahim Kanpak, Sinem Sav, Alptekin Küpçü","url":"http://arxiv.org/abs/2610.08255v1","pdf_url":"https://arxiv.org/pdf/2610.08255v1","summary_zh":"提出單輪聯邦微調協議 HE-OFT，藉多方 CKKS 融合 LoRA 且不洩露訓練後模型。","has_ai":true,"ai_paradigm":"聯邦學習微調 (One-Shot Federated LoRA)","ai_models":"凍結公開骨幹模型 + 私有 LoRA 低秩適配器與分類頭","problem_solved":"多方合作微調預訓練模型時，既要防範多輪梯度外洩，在法規或商密限制下又不能讓參與者直接拿到合併後的完整模型權重。","application_modality":"文字 / LLM","application_detail":"受監管機構間之單輪文字分類與視覺任務合作微調＋多方門檻加密推論（已開源）","innovation_type":"全新方法/理論突破","review_text":"非常創新的問題定義與密碼協議設計：同時保護資料與「合併後模型本身」，只靠單次上傳與伺服器層級恢復就把查詢流量壓低至 13.5 MiB，惟推論階段仍需多方線上限門檻解密。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Many organizations adapt large pretrained models to their own tasks by fine-tuning on private data. Several of these parties often hold data for the same task and wish to fine-tune a model together without pooling that data. Federated learning (FL) enables joint fine-tuning, but reconstruction attacks on shared intermediate values (the model or its gradie..."},
+{"id":48,"code":"B24","pool":"frontier2026","title":"Free-XOR TFHE via Lazy Bootstrapping","authors":"Ali Ajorian, Osman Biçer","url":"http://arxiv.org/abs/2610.29983v2","pdf_url":"https://arxiv.org/pdf/2610.29983v2","summary_zh":"改良 TFHE 閘級降噪框架以支援免費 XOR 並擴大對稱布林閘支援，加解密實測提速逾 30%。","has_ai":false,"ai_paradigm":"無（純 TFHE 布林電路密碼理論）","ai_models":"無（TFHE 布林邏輯閘降噪優化）","problem_solved":"降低 TFHE 評估布林電路時極高昂的盲旋轉 (Blind Rotation) 成本，並簡化既有 freeXOR 構造的複雜度。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"同態執行 AES 與 SHA 等對稱密碼與通用布林邏輯電路（提速 30%–34%）","innovation_type":"方法改良/工程優化","review_text":"在既有 freeXOR TFHE 框架上的精巧理論簡化與擴充：不僅概念與實作更簡潔，還將雙盲旋轉支援拓展到全部 8 種對稱二元布林閘，對位元級 FHE 編譯器極具幫助。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Gate bootstrapping (GB) is a widely used technique in FHEW-like fully homomorphic encryption schemes, such as TFHE,for evaluating Boolean gates while simultaneously reducing the noise of the resulting ciphertext. However, the computational cost of GB is typically dominated by an expensive blind rotation (BR). [8] proposed a gate bootstrapping framework in..."},
+{"id":49,"code":"B25","pool":"frontier2026","title":"GKS Fully Homomorphic Encryption: Security Analysis","authors":"John Graham, Soundes Marzougui, Miloš Pavlović et al.","url":"http://arxiv.org/abs/2610.37061v1","pdf_url":"https://arxiv.org/pdf/2610.37061v1","summary_zh":"對免降噪且支援無限深度的私鑰 FHE 方案 GKS 進行完整形式化密碼安全分析。","has_ai":false,"ai_paradigm":"無（純非標準架構 FHE 安全性分析）","ai_models":"無（針對 GKS 私鑰 FHE 方案之密碼分析）","problem_solved":"非格密碼的 GKS 方案宣稱免降噪、精確解密與無限深度，亟需嚴格的形式化安全證明與抗攻擊邊界檢驗。","application_modality":"通用底層 / 硬體 / 編譯器","application_detail":"非格密碼路線之私鑰全同態加密與原生加密搜尋機制安全性評估","innovation_type":"綜述/標準/安全分析","review_text":"專門檢驗非主流（非 LWE 格密碼）私鑰 FHE 方案安全性的技術分析長文（41 頁），具有密碼安全審查價值，但由於該方案尚未經社群長期攻防檢驗，部署仍須謹慎。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"All traditional encryption schemes share a fundamental operational vulnerability: encrypted data must be decrypted before it can be used. Fully homomorphic encryption eliminates this vulnerability by enabling computation directly on encrypted data, but existing FHE schemes impose substantial practical constraints that limit deployment. This paper presents..."},
+{"id":50,"code":"B26","pool":"frontier2026","title":"PMKPIR: Parallel Multi-Keyword PIR with Interleaved Batching for Private Boolean Retrieval","authors":"Rongxi Wang, Guanxiong Ha, Chunfu Jia et al.","url":"http://arxiv.org/abs/2611.24248v1","pdf_url":"https://arxiv.org/pdf/2611.24248v1","summary_zh":"運用 BFV SIMD 交錯批次提出 PMKPIR，單次掃描平行完成多關鍵字布林查詢。","has_ai":false,"ai_paradigm":"無（純 BFV 同態私密資料庫檢索）","ai_models":"無（BFV SIMD 交錯打包關鍵字 PIR 協議）","problem_solved":"傳統支援布林檢索的關鍵字 PIR 需要多次掃描資料庫或無法支援通用布林組合查詢，時間與記憶體開銷極大。","application_modality":"資料庫 / 向量檢索","application_detail":"私密資料庫多關鍵字 AND/OR/NOT 通用布林查詢（查詢耗時降 79%、儲存降 97.9%）","innovation_type":"方法改良/工程優化","review_text":"十分紮實的密碼系統優化工作：把 BFV 單指令多資料槽位發揮到極致，於單趟掃描同時完成多關鍵字比對與布林求值，儲存與峰值記憶體大幅下降逾八成。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Keyword Private Information Retrieval (Keyword PIR) allows users to retrieve data associated with specific keywords from a database while protecting query privacy. However, existing Keyword PIR schemes supporting boolean retrieval either incur high computational overhead due to multiple database traversals, or fail to support universal boolean computation..."},
+{"id":51,"code":"B27","pool":"frontier2026","title":"Holo-NN: Holographic Nearest Neighbor Search via Compressive Sensing","authors":"Bryant Gipson","url":"http://arxiv.org/abs/2610.33224v1","pdf_url":"https://arxiv.org/pdf/2610.33224v1","summary_zh":"結合壓縮感知與單次線性投影提出 Holo-NN，使密文近似最近鄰檢索完全免除降噪與多輪互動。","has_ai":true,"ai_paradigm":"AI 向量嵌入檢索 (Private ANN)","ai_models":"局部性保持特徵轉換 + 壓縮感知全像矩陣 (ANN 檢索)","problem_solved":"HNSW/ScaNN 等傳統向量索引圖依賴大量非線性分支比較，在 FHE 下幾乎無法運算且效能崩潰。","application_modality":"資料庫 / 向量檢索","application_detail":"無須降噪與客戶端狀態的平行密文向量近似最近鄰 (ANN) 資料庫檢索","innovation_type":"全新方法/理論突破","review_text":"視角非常新穎的跨域結合：觀察到高維近鄰具有天然稀疏性，遂引入壓縮感知將整個資料庫摺疊成單一線性感測矩陣，徹底繞開 FHE 最痛的樹/圖非線性比較。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"In the age of AI, privacy-preserving approximate nearest neighbor (ANN) search over high-dimensional embeddings has emerged as a critical yet frustratingly challenging domain, dominated by tradeoffs between speed, privacy, and accuracy. Traditional tree and graph-based indexing structures (e.g., HNSW, ScaNN) rely fundamentally on non-linear operations tha..."},
+{"id":52,"code":"B28","pool":"frontier2026","title":"zk-DEAP: A Zero-Knowledge Decentralized Encrypted Aggregation Protocol","authors":"Jude Ramanan, Georgiana Haldeman, Noah Apthorpe","url":"http://arxiv.org/abs/2611.10020v1","pdf_url":"https://arxiv.org/pdf/2611.10020v1","summary_zh":"結合 ElGamal 同態加密、門檻簽章與 ZKP 打造 zk-DEAP，防止替換密文攻擊。","has_ai":true,"ai_paradigm":"可驗證安全聚合（聯邦學習 / 物聯網 / 電子投票）","ai_models":"適用聯邦學習模型更新聚合及分散式數據驗證","problem_solved":"在無可信第三方下同時達成輸入機密性與合法性驗證，特別防堵「拿合法數值的 ZKP 配上惡意密文」的替換攻擊。","application_modality":"金融 / 區塊鏈 / 能源","application_detail":"去中心化電子投票、IoT 數據彙整與可防篡改安全聯邦聚合（Rust 支援 5–500 參與方）","innovation_type":"系統/硬體架構創新","review_text":"精準解決 HE+ZKP 跨代數結構結合時最棘手的「證據與密文綁定」安全漏洞，並提供 Bulletproofs / SNARKs / STARKs 三種 Rust 實作；因基於加法 ElGamal 僅適合線性聚合場景。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Secure aggregation in domains such as federated learning, Internet of Things, and voting requires operating on private inputs while preserving confidentiality, verifying that each input satisfies constraints, and avoiding trusted parties. Existing protocols achieve at most two of these requirements. We present zk-DEAP, a protocol combining lifted ElGamal..."},
+{"id":53,"code":"B29","pool":"frontier2026","title":"SPA: Structure-Preserving Approximation of Gated Activations under FHE","authors":"Rui Li, Wenyuan Wu, Weijie Miao","url":"http://arxiv.org/abs/2610.32065v1","pdf_url":"https://arxiv.org/pdf/2610.32065v1","summary_zh":"提出結構保持近似 SPA，保留奇函數精確項以大幅加速 GELU 與 SiLU 密文運算。","has_ai":true,"ai_paradigm":"深度學習推論 (LLM 啟動函數核心)","ai_models":"Gemma-4-E2B, Llama-3.2-3B（涵蓋 GELU, SiLU, Swish, GEGLU/SwiGLU）","problem_solved":"高階多項式近似門控啟動函數需要太高乘法深度與延遲，拖累加密大型語言模型推論效能。","application_modality":"文字 / LLM","application_detail":"加密大型語言模型中之免比較門控非線性啟動函數核心（較 MOAI 快 3.25x、較 Euston 快 10.4x）","innovation_type":"全新方法/理論突破","review_text":"相當優雅的代數洞見：利用 A(x)=x·g(x) 對稱結構精準保留 x/2 並只用 x² 偶次多項式逼近剩餘項，直接砍掉一半自由度與深度；惟對外層大模型任務精度評估仍在明文進行。","tier":"arXiv 預印本","tier_rank":1,"venue":"arXiv 預印本 (cs.CR)","citations":0,"citation_note":"2026 最新預印本","year":2026,"abstract_excerpt":"Nonlinear activation evaluation remains a major bottleneck in neural inference under fully homomorphic encryption (FHE). FHE supports efficient addition and multiplication, but lacks native operations for exponential functions, reciprocals, and value-dependent selection. High-degree polynomial approximations on fixed intervals are therefore commonly used..."}
+];
+const PAPERS = [...PAPERS_1, ...PAPERS_2, ...PAPERS_3, ...PAPERS_4];
+
+const MODALITY_ORDER = [
+  "文字 / LLM",
+  "圖片 / 影像",
+  "音訊 / 語音 / 生理訊號",
+  "醫療 / 基因",
+  "金融 / 區塊鏈 / 能源",
+  "資料庫 / 向量檢索",
+  "通用底層 / 硬體 / 編譯器"
+];
+
+const INNOVATION_ORDER = [
+  "全新方法/理論突破",
+  "系統/硬體架構創新",
+  "方法改良/工程優化",
+  "既有方法組合應用",
+  "綜述/標準/安全分析"
+];
+
+const TIER_ORDER = [
+  "頂會 (CCF-A)",
+  "頂刊 (Q1)",
+  "專業會議/期刊",
+  "一般期刊/會議",
+  "arXiv 預印本"
+];
+
+const MODALITY_COLORS = {
+  "文字 / LLM": "var(--chart-1)",
+  "圖片 / 影像": "var(--chart-2)",
+  "音訊 / 語音 / 生理訊號": "var(--chart-3)",
+  "醫療 / 基因": "var(--chart-4)",
+  "金融 / 區塊鏈 / 能源": "var(--chart-5)",
+  "資料庫 / 向量檢索": "var(--chart-6)",
+  "通用底層 / 硬體 / 編譯器": "var(--primary)"
+};
+
+const INNOVATION_COLORS = {
+  "全新方法/理論突破": "var(--chart-1)",
+  "系統/硬體架構創新": "var(--chart-2)",
+  "方法改良/工程優化": "var(--chart-3)",
+  "既有方法組合應用": "var(--chart-5)",
+  "綜述/標準/安全分析": "var(--chart-4)"
+};
+
+const TIER_COLORS = {
+  "頂會 (CCF-A)": "var(--success)",
+  "頂刊 (Q1)": "var(--chart-1)",
+  "專業會議/期刊": "var(--chart-2)",
+  "一般期刊/會議": "var(--warning)",
+  "arXiv 預印本": "var(--muted-foreground)"
+};
+
+const state = {
+  pool: "all",
+  search: "",
+  ai: "all",
+  modality: "all",
+  tier: "all",
+  innovation: "all",
+  year: "all",
+  sort: "default",
+  viewMode: window.innerWidth >= 768 ? "table" : "cards"
+};
+
+const els = {
+  datasetBadge: document.getElementById("dataset-badge"),
+  poolBtns: document.querySelectorAll(".pool-btn"),
+  toggleInfoBtn: document.getElementById("toggle-info-btn"),
+  themeToggleBtn: document.getElementById("theme-toggle-btn"),
+  infoPanel: document.getElementById("info-panel"),
+  kpiCount: document.getElementById("kpi-count"),
+  kpiShare: document.getElementById("kpi-share"),
+  kpiAiPct: document.getElementById("kpi-ai-pct"),
+  kpiAiSub: document.getElementById("kpi-ai-sub"),
+  kpiTopCount: document.getElementById("kpi-top-count"),
+  kpiTopSub: document.getElementById("kpi-top-sub"),
+  kpiMaxCite: document.getElementById("kpi-max-cite"),
+  kpiAvgCite: document.getElementById("kpi-avg-cite"),
+  toggleChartsBtn: document.getElementById("toggle-charts-btn"),
+  chartsGrid: document.getElementById("charts-grid"),
+  chartModality: document.getElementById("chart-modality"),
+  chartInnovation: document.getElementById("chart-innovation"),
+  searchInput: document.getElementById("search-input"),
+  mobileFilterToggle: document.getElementById("mobile-filter-toggle"),
+  filterDrawer: document.getElementById("filter-drawer"),
+  filterAi: document.getElementById("filter-ai"),
+  filterModality: document.getElementById("filter-modality"),
+  filterTier: document.getElementById("filter-tier"),
+  filterInnovation: document.getElementById("filter-innovation"),
+  filterYear: document.getElementById("filter-year"),
+  sortSelect: document.getElementById("sort-select"),
+  viewTableBtn: document.getElementById("view-table-btn"),
+  viewCardsBtn: document.getElementById("view-cards-btn"),
+  resetBtn: document.getElementById("reset-btn"),
+  copyMdBtn: document.getElementById("copy-md-btn"),
+  resultsRoot: document.getElementById("results-root"),
+  emptyState: document.getElementById("empty-state"),
+  detailModal: document.getElementById("detail-modal"),
+  modalBadges: document.getElementById("modal-badges"),
+  modalTitle: document.getElementById("modal-title"),
+  modalAuthors: document.getElementById("modal-authors"),
+  modalBody: document.getElementById("modal-body"),
+  modalLinks: document.getElementById("modal-links"),
+  modalCloseBtn: document.getElementById("modal-close-btn")
+};
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function colorPill(text, colorVar) {
+  return `<span class="badge-chip" style="background-color:color-mix(in srgb, ${colorVar} 14%, transparent); border-color:color-mix(in srgb, ${colorVar} 35%, transparent);"><span class="w-2 h-2 rounded-full shrink-0" style="background-color:${colorVar};"></span><span>${esc(text)}</span></span>`;
+}
+
+function populateSelects() {
+  MODALITY_ORDER.forEach(m => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = "模態：" + m;
+    els.filterModality.appendChild(opt);
+  });
+  TIER_ORDER.forEach(t => {
+    const opt = document.createElement("option");
+    opt.value = t;
+    opt.textContent = "等級：" + t;
+    els.filterTier.appendChild(opt);
+  });
+  INNOVATION_ORDER.forEach(inv => {
+    const opt = document.createElement("option");
+    opt.value = inv;
+    opt.textContent = "評級：" + inv;
+    els.filterInnovation.appendChild(opt);
+  });
+  const years = [...new Set(PAPERS.map(p => p.year))].sort((a, b) => b - a);
+  years.forEach(y => {
+    const opt = document.createElement("option");
+    opt.value = String(y);
+    opt.textContent = "年份：" + y;
+    els.filterYear.appendChild(opt);
+  });
+}
+
+function getFilteredPapers() {
+  const q = state.search.trim().toLowerCase();
+  let list = PAPERS.filter(p => {
+    if (state.pool !== "all" && p.pool !== state.pool) return false;
+    if (state.ai === "yes" && !p.has_ai) return false;
+    if (state.ai === "no" && p.has_ai) return false;
+    if (state.modality !== "all" && p.application_modality !== state.modality) return false;
+    if (state.tier !== "all" && p.tier !== state.tier) return false;
+    if (state.innovation !== "all" && p.innovation_type !== state.innovation) return false;
+    if (state.year !== "all" && String(p.year) !== state.year) return false;
+    if (q) {
+      const hay = [
+        p.title, p.authors, p.summary_zh, p.ai_paradigm, p.ai_models,
+        p.problem_solved, p.application_modality, p.application_detail,
+        p.innovation_type, p.review_text, p.tier, p.venue, String(p.year)
+      ].join("\n").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (state.sort === "citations_desc") {
+    list = [...list].sort((a, b) => (b.citations - a.citations) || (b.year - a.year) || (b.tier_rank - a.tier_rank));
+  } else if (state.sort === "year_desc") {
+    list = [...list].sort((a, b) => (b.year - a.year) || (b.tier_rank - a.tier_rank) || (b.citations - a.citations));
+  } else if (state.sort === "tier_desc") {
+    list = [...list].sort((a, b) => (b.tier_rank - a.tier_rank) || (b.citations - a.citations) || (b.year - a.year));
+  }
+  return list;
+}
+
+function updateButtons() {
+  els.poolBtns.forEach(btn => {
+    const active = btn.dataset.pool === state.pool;
+    btn.className = "pool-btn px-3 py-1.5 rounded-md text-xs font-medium transition " + (
+      active
+        ? "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm"
+        : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+    );
+  });
+  const tblActive = state.viewMode === "table";
+  els.viewTableBtn.className = "px-2.5 py-1.5 rounded-md text-xs font-medium transition " + (
+    tblActive ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)]"
+  );
+  els.viewCardsBtn.className = "px-2.5 py-1.5 rounded-md text-xs font-medium transition " + (
+    !tblActive ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)]"
+  );
+}
+
+function renderKPIs(list) {
+  const total = PAPERS.length;
+  const n = list.length;
+  const aiCount = list.filter(p => p.has_ai).length;
+  const topCount = list.filter(p => p.tier_rank >= 4).length;
+  const citedPool = list.filter(p => p.citation_note === "Crossref" && p.pool === "published");
+  const maxCite = list.reduce((m, p) => Math.max(m, p.citations), 0);
+  const avgCite = citedPool.length
+    ? Math.round(citedPool.reduce((s, p) => s + p.citations, 0) / citedPool.length)
+    : 0;
+
+  els.datasetBadge.textContent = `共收錄 ${total} 篇實證文獻`;
+  els.kpiCount.textContent = String(n);
+  els.kpiShare.textContent = `/ ${total} 篇 (${Math.round((n / total) * 100)}%)`;
+  els.kpiAiPct.textContent = n ? `${Math.round((aiCount / n) * 100)}%` : "0%";
+  els.kpiAiSub.textContent = `${aiCount} 篇結合 AI · ${n - aiCount} 篇純密碼/系統`;
+  els.kpiTopCount.textContent = String(topCount);
+  els.kpiTopSub.textContent = n ? `佔目前結果 ${Math.round((topCount / n) * 100)}%` : "";
+  els.kpiMaxCite.textContent = maxCite.toLocaleString();
+  els.kpiAvgCite.textContent = citedPool.length ? `平均 ${avgCite} 次（${citedPool.length} 篇已發表）` : "目前篩選無已發表引用基準";
+}
+
+function renderBarChart(container, order, key, colorMap, activeVal, onSelect) {
+  const q = state.search.trim().toLowerCase();
+  const poolBase = PAPERS.filter(p => {
+    if (state.pool !== "all" && p.pool !== state.pool) return false;
+    if (state.ai === "yes" && !p.has_ai) return false;
+    if (state.ai === "no" && p.has_ai) return false;
+    if (state.year !== "all" && String(p.year) !== state.year) return false;
+    if (q) {
+      const hay = [
+        p.title, p.authors, p.summary_zh, p.ai_paradigm, p.ai_models,
+        p.problem_solved, p.application_modality, p.application_detail,
+        p.innovation_type, p.review_text, p.tier, p.venue, String(p.year)
+      ].join("\n").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const counts = {};
+  order.forEach(k => { counts[k] = 0; });
+  poolBase.forEach(p => { counts[p[key]] = (counts[p[key]] || 0) + 1; });
+  const maxVal = Math.max(1, ...Object.values(counts));
+
+  container.innerHTML = order.map(label => {
+    const c = counts[label] || 0;
+    const pct = Math.round((c / maxVal) * 100);
+    const isActive = activeVal === label;
+    const color = colorMap[label] || "var(--primary)";
+    return `
+      <button type="button" data-val="${esc(label)}"
+        class="w-full text-left px-2 py-1.5 rounded-md transition flex items-center gap-2 text-xs ${isActive ? "ring-1 ring-[var(--primary)] bg-[var(--card)]" : "hover:bg-[var(--card)]"}">
+        <span class="w-36 sm:w-44 shrink-0 truncate font-medium text-[var(--foreground)]">${esc(label)}</span>
+        <span class="flex-1 h-2.5 rounded-full bg-[var(--background)] overflow-hidden">
+          <span class="block h-full rounded-full transition-all" style="width:${pct}%; background-color:${color};"></span>
+        </span>
+        <span class="w-8 text-right tabular-nums font-semibold text-[var(--foreground)]">${c}</span>
+      </button>
+    `;
+  }).join("");
+
+  container.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.val;
+      onSelect(activeVal === val ? "all" : val);
+    });
+  });
+}
+
+function renderTable(list) {
+  return `
+    <div class="table-scroll w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--card)]">
+      <table class="w-full min-w-[1380px] text-left border-collapse text-xs">
+        <thead class="sticky top-0 z-10 bg-[var(--content)] border-b border-[var(--border)] text-[var(--foreground)]">
+          <tr>
+            <th class="py-3 px-3 font-semibold w-[250px]">1. 論文標題與 50 字摘要</th>
+            <th class="py-3 px-3 font-semibold w-[165px]">2. AI 結合與模型</th>
+            <th class="py-3 px-3 font-semibold w-[205px]">3. 解決什麼問題</th>
+            <th class="py-3 px-3 font-semibold w-[175px]">4. 應用領域 / 模態</th>
+            <th class="py-3 px-3 font-semibold w-[260px]">5. 技術評語與創新級別</th>
+            <th class="py-3 px-3 font-semibold w-[115px]">6. 論文等級</th>
+            <th class="py-3 px-3 font-semibold w-[155px]">7. 發表處</th>
+            <th class="py-3 px-3 font-semibold w-[85px] text-right">8. 引用數</th>
+            <th class="py-3 px-3 font-semibold w-[65px] text-center">9. 年份</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--border)]">
+          ${list.map(p => `
+            <tr data-id="${p.id}" class="paper-row hover:bg-[var(--content)] cursor-pointer transition align-top">
+              <td class="py-3 px-3 space-y-1.5">
+                <div class="font-semibold text-[var(--foreground)] leading-snug">${esc(p.title)}</div>
+                <div class="text-[var(--muted-foreground)] leading-relaxed">${esc(p.summary_zh)}</div>
+                <div class="flex items-center gap-3 text-xs font-medium">
+                  <span class="text-[var(--link)]">查看詳情 →</span>
+                  <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[var(--link)] hover:underline">原文連結 ↗</a>
+                </div>
+              </td>
+              <td class="py-3 px-3 space-y-1.5">
+                <div>${p.has_ai ? colorPill(p.ai_paradigm, "var(--primary)") : colorPill("純密碼 / 系統底層", "var(--muted-foreground)")}</div>
+                <div class="text-[var(--muted-foreground)] leading-snug"><strong class="text-[var(--foreground)]">模型：</strong>${esc(p.ai_models)}</div>
+              </td>
+              <td class="py-3 px-3 text-[var(--foreground)] leading-relaxed">${esc(p.problem_solved)}</td>
+              <td class="py-3 px-3 space-y-1.5">
+                <div>${colorPill(p.application_modality, MODALITY_COLORS[p.application_modality] || "var(--primary)")}</div>
+                <div class="text-[var(--muted-foreground)] leading-snug">${esc(p.application_detail)}</div>
+              </td>
+              <td class="py-3 px-3 space-y-1.5">
+                <div>${colorPill(p.innovation_type, INNOVATION_COLORS[p.innovation_type] || "var(--primary)")}</div>
+                <div class="text-[var(--muted-foreground)] leading-relaxed">${esc(p.review_text)}</div>
+              </td>
+              <td class="py-3 px-3">${colorPill(p.tier, TIER_COLORS[p.tier] || "var(--muted-foreground)")}</td>
+              <td class="py-3 px-3 text-[var(--foreground)] leading-snug">${esc(p.venue)}</td>
+              <td class="py-3 px-3 text-right tabular-nums">
+                <div class="font-bold text-[var(--foreground)]">${p.citations.toLocaleString()}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${esc(p.citation_note)}</div>
+              </td>
+              <td class="py-3 px-3 text-center tabular-nums font-semibold text-[var(--foreground)]">${p.year}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCards(list) {
+  return `
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+      ${list.map(p => `
+        <article data-id="${p.id}" class="paper-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 hover:border-[var(--primary)] cursor-pointer transition">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              ${colorPill(p.tier, TIER_COLORS[p.tier] || "var(--muted-foreground)")}
+              ${colorPill(p.application_modality, MODALITY_COLORS[p.application_modality] || "var(--primary)")}
+              ${colorPill(p.innovation_type, INNOVATION_COLORS[p.innovation_type] || "var(--primary)")}
+            </div>
+            <div class="text-xs font-semibold tabular-nums text-[var(--muted-foreground)]">
+              ${p.year} · 引用 ${p.citations.toLocaleString()}
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <h3 class="text-sm font-bold text-[var(--foreground)] leading-snug">${esc(p.title)}</h3>
+            <p class="text-xs font-medium text-[var(--primary)]">${esc(p.summary_zh)}</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-[var(--content)] rounded-lg p-3 border border-[var(--border)]">
+            <div><span class="font-semibold text-[var(--foreground)]">AI 結合：</span><span class="text-[var(--muted-foreground)]">${p.has_ai ? esc(p.ai_paradigm) : "無（純密碼/系統）"}</span></div>
+            <div><span class="font-semibold text-[var(--foreground)]">採用模型：</span><span class="text-[var(--muted-foreground)]">${esc(p.ai_models)}</span></div>
+            <div class="sm:col-span-2"><span class="font-semibold text-[var(--foreground)]">解決問題：</span><span class="text-[var(--muted-foreground)]">${esc(p.problem_solved)}</span></div>
+            <div class="sm:col-span-2"><span class="font-semibold text-[var(--foreground)]">應用場景：</span><span class="text-[var(--muted-foreground)]">${esc(p.application_detail)}</span></div>
+            <div class="sm:col-span-2"><span class="font-semibold text-[var(--foreground)]">發表處：</span><span class="text-[var(--muted-foreground)]">${esc(p.venue)}</span></div>
+          </div>
+
+          <div class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            <strong class="text-[var(--foreground)]">評語：</strong>${esc(p.review_text)}
+          </div>
+          <div class="flex items-center justify-between pt-1 text-xs font-medium">
+            <span class="text-[var(--link)]">查看完整解析與原文摘要 →</span>
+            <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[var(--link)] hover:underline">原文連結 ↗</a>
+          </div>
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+function openModal(id) {
+  const p = PAPERS.find(x => x.id === id);
+  if (!p) return;
+  els.modalBadges.innerHTML = [
+    colorPill(p.tier, TIER_COLORS[p.tier] || "var(--muted-foreground)"),
+    colorPill(p.application_modality, MODALITY_COLORS[p.application_modality] || "var(--primary)"),
+    colorPill(p.innovation_type, INNOVATION_COLORS[p.innovation_type] || "var(--primary)"),
+    `<span class="badge-chip tabular-nums">${p.year} · 引用 ${p.citations.toLocaleString()} (${esc(p.citation_note)})</span>`
+  ].join("");
+  els.modalTitle.textContent = p.title;
+  els.modalAuthors.textContent = `${p.authors} ｜ ${p.venue}`;
+
+  const fields = [
+    ["1. 50字以內核心摘要", p.summary_zh],
+    ["2. AI 結合方式與採用模型", `${p.has_ai ? "有結合 AI" : "無結合 AI"}（${p.ai_paradigm}）｜ 模型：${p.ai_models}`],
+    ["3. 要解決什麼問題", p.problem_solved],
+    ["4. 應用領域與資料模態", `${p.application_modality} — ${p.application_detail}`],
+    ["5. 深度評語與創新級別", `【${p.innovation_type}】${p.review_text}`],
+    ["6. 論文等級 / 7. 發表處 / 8. 引用 / 9. 年份", `${p.tier} ｜ ${p.venue} ｜ 引用 ${p.citations} 次（${p.citation_note}）｜ ${p.year} 年`]
+  ];
+
+  els.modalBody.innerHTML = fields.map(([lbl, val]) => `
+    <div class="bg-[var(--content)] rounded-lg p-3 border border-[var(--border)] space-y-1">
+      <div class="text-xs font-semibold text-[var(--foreground)]">${esc(lbl)}</div>
+      <div class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">${esc(val)}</div>
+    </div>
+  `).join("") + `
+    <div class="bg-[var(--content)] rounded-lg p-3 border border-[var(--border)] space-y-1">
+      <div class="text-xs font-semibold text-[var(--foreground)]">原文摘要節錄 (Original Abstract Excerpt)</div>
+      <div class="text-xs text-[var(--muted-foreground)] leading-relaxed font-mono">${esc(p.abstract_excerpt)}</div>
+    </div>
+  `;
+
+  let linksHtml = `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">開啟原文連結 (DOI / arXiv) ↗</a>`;
+  if (p.pdf_url) {
+    linksHtml += `<a href="${esc(p.pdf_url)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] text-[var(--link)] hover:opacity-85">下載 PDF ↗</a>`;
+  }
+  els.modalLinks.innerHTML = linksHtml;
+  els.detailModal.classList.remove("hidden");
+}
+
+function closeModal() {
+  els.detailModal.classList.add("hidden");
+}
+
+function render() {
+  updateButtons();
+  const filtered = getFilteredPapers();
+  renderKPIs(filtered);
+
+  renderBarChart(els.chartModality, MODALITY_ORDER, "application_modality", MODALITY_COLORS, state.modality, val => {
+    state.modality = val;
+    els.filterModality.value = val;
+    render();
+  });
+
+  renderBarChart(els.chartInnovation, INNOVATION_ORDER, "innovation_type", INNOVATION_COLORS, state.innovation, val => {
+    state.innovation = val;
+    els.filterInnovation.value = val;
+    render();
+  });
+
+  if (!filtered.length) {
+    els.resultsRoot.innerHTML = "";
+    els.emptyState.classList.remove("hidden");
+    return;
+  }
+  els.emptyState.classList.add("hidden");
+  els.resultsRoot.innerHTML = state.viewMode === "table" ? renderTable(filtered) : renderCards(filtered);
+
+  els.resultsRoot.querySelectorAll("[data-id]").forEach(el => {
+    el.addEventListener("click", () => openModal(Number(el.dataset.id)));
+  });
+}
+
+function syncThemeBtn() {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  els.themeToggleBtn.textContent = isDark ? "☀ 淺色模式" : "☾ 深色模式";
+}
+
+function bindEvents() {
+  els.poolBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.pool = btn.dataset.pool;
+      render();
+    });
+  });
+
+  els.toggleInfoBtn.addEventListener("click", () => {
+    els.infoPanel.classList.toggle("hidden");
+  });
+
+  els.themeToggleBtn.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const next = isDark ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("he-dashboard-theme", next); } catch {}
+    syncThemeBtn();
+  });
+
+  const themeMedia = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  if (themeMedia && themeMedia.addEventListener) {
+    themeMedia.addEventListener("change", e => {
+      try {
+        if (localStorage.getItem("he-dashboard-theme")) return;
+      } catch {}
+      document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
+      syncThemeBtn();
+    });
+  }
+
+  els.toggleChartsBtn.addEventListener("click", () => {
+    const hidden = els.chartsGrid.classList.toggle("hidden");
+    els.toggleChartsBtn.textContent = hidden ? "展開圖表" : "收合圖表";
+  });
+
+  els.mobileFilterToggle.addEventListener("click", () => {
+    els.filterDrawer.classList.toggle("hidden");
+  });
+
+  els.searchInput.addEventListener("input", e => {
+    state.search = e.target.value;
+    render();
+  });
+
+  els.filterAi.addEventListener("change", e => { state.ai = e.target.value; render(); });
+  els.filterModality.addEventListener("change", e => { state.modality = e.target.value; render(); });
+  els.filterTier.addEventListener("change", e => { state.tier = e.target.value; render(); });
+  els.filterInnovation.addEventListener("change", e => { state.innovation = e.target.value; render(); });
+  els.filterYear.addEventListener("change", e => { state.year = e.target.value; render(); });
+  els.sortSelect.addEventListener("change", e => { state.sort = e.target.value; render(); });
+
+  els.viewTableBtn.addEventListener("click", () => { state.viewMode = "table"; render(); });
+  els.viewCardsBtn.addEventListener("click", () => { state.viewMode = "cards"; render(); });
+
+  els.resetBtn.addEventListener("click", () => {
+    state.pool = "all";
+    state.search = "";
+    state.ai = "all";
+    state.modality = "all";
+    state.tier = "all";
+    state.innovation = "all";
+    state.year = "all";
+    state.sort = "default";
+    els.searchInput.value = "";
+    els.filterAi.value = "all";
+    els.filterModality.value = "all";
+    els.filterTier.value = "all";
+    els.filterInnovation.value = "all";
+    els.filterYear.value = "all";
+    els.sortSelect.value = "default";
+    render();
+  });
+
+  els.copyMdBtn.addEventListener("click", async () => {
+    const list = getFilteredPapers();
+    const header = "| 標題 | 50字摘要 | AI與模型 | 解決問題 | 應用領域 | 評語 | 等級 | 發表處 | 引用 | 年份 |\n|---|---|---|---|---|---|---|---|---:|---:|";
+    const rows = list.map(p =>
+      `| ${p.title.replace(/\|/g, "\\|")} | ${p.summary_zh.replace(/\|/g, "\\|")} | ${p.ai_models.replace(/\|/g, "\\|")} | ${p.problem_solved.replace(/\|/g, "\\|")} | ${p.application_modality}：${p.application_detail.replace(/\|/g, "\\|")} | 【${p.innovation_type}】${p.review_text.replace(/\|/g, "\\|")} | ${p.tier} | ${p.venue.replace(/\|/g, "\\|")} | ${p.citations} | ${p.year} |`
+    );
+    const md = [header, ...rows].join("\n");
+    try {
+      await navigator.clipboard.writeText(md);
+      const orig = els.copyMdBtn.textContent;
+      els.copyMdBtn.textContent = `已複製 ${list.length} 筆！`;
+      setTimeout(() => { els.copyMdBtn.textContent = orig; }, 1800);
+    } catch {
+      els.copyMdBtn.textContent = "瀏覽器限制剪貼簿";
+    }
+  });
+
+  els.modalCloseBtn.addEventListener("click", closeModal);
+  els.detailModal.addEventListener("click", e => {
+    if (e.target === els.detailModal) closeModal();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !els.detailModal.classList.contains("hidden")) {
+      closeModal();
+    }
+  });
+}
+
+syncThemeBtn();
+populateSelects();
+bindEvents();
+render();
+</script>
+</body>
+</html>
